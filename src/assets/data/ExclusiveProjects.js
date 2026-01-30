@@ -1,0 +1,120 @@
+
+export const ExclusiveProjects = [
+    {
+      id: 1,
+      title: "Seton Serenity",
+      excerpt: "Modern condo living in the heart of Calgary.",
+      date: "April 10, 2024",
+      image:
+      "https://drive-backend-ay8m.onrender.com/image/19RLscTV7g92aguO-i2E8PsCMJ27Gi5K0",
+      link: "https://www.homapp.ca/",
+    },
+    {
+      id: 2,
+      title: "Northside Towns",
+      excerpt: "Stylish townhomes in Guelph ON with lakeside views.",
+      date: "April 8, 2024",
+      image:
+      "https://drive-backend-ay8m.onrender.com/image/11gvdpdvqY1P27kzaQxm6cX9UfXgj9ih0",
+      link: "https://www.homapp.ca/",
+    },
+    {
+      id: 3,
+      title: "Detached Spring Valley",
+      excerpt: "Spacious detached homes perfect for growing families.",
+      date: "April 5, 2024",
+      image:
+      "https://drive-backend-ay8m.onrender.com/image/1pisIfoxvnXg0f-rKHMTFY5pGM0Z1pNLl",
+      link: "https://www.homapp.ca/",
+    },
+    {
+      id: 4,
+      title: "Calvan Arbour West",
+      excerpt: "Modern design and premium finishes in Brampton.",
+      date: "April 3, 2024",
+      image: "https://drive-backend-ay8m.onrender.com/image/1vkcnl54V2vf0_pFpUvvS0STmKTuaQaLc",
+      link: "https://www.homapp.ca/",
+    },
+    {
+      id: 5,
+      title: "GTA Attached",
+      excerpt: "Attached homes in a vibrant GTA community.",
+      date: "March 30, 2024",
+      image: "https://drive-backend-ay8m.onrender.com/image/111VzZOTlSx1hE2vyXeRSy-PogqVB4zDU",
+      link: "https://www.homapp.ca/",
+    },
+    {
+      id: 6,
+      title: "Attached Project",
+      excerpt: "Stylish homes with a focus on urban lifestyle.",
+      date: "March 27, 2024",
+      image: "https://drive-backend-ay8m.onrender.com/image/114C35LPaweiqfd1XU0qQ5DmwUxPSN7Ln",
+      link: "https://www.homapp.ca/",
+    },
+    {
+      id: 7,
+      title: "Juniper Gate Bungalow",
+      excerpt: "Charming bungalows nestled in Georgetown.",
+      date: "March 25, 2024",
+      image: "https://drive-backend-ay8m.onrender.com/image/1Ao7oLTztF51vEkTynqZMK-xFoXcJ31V_",
+      link: "https://www.homapp.ca/",
+    },
+    {
+      id: 8,
+      title: "The Traditions of Country Lane",
+      excerpt: "Classic detached homes in Whitby GIA.",
+      date: "March 22, 2024",
+      image: "https://drive-backend-ay8m.onrender.com/image/1bg6HLvpGOF9llosnVwQ7VW9iaNfDiBHQ",
+      link: "https://www.homapp.ca/",
+    },
+    {
+      id: 9,
+      title: "Mattamy Homes",
+      excerpt: "Exterior styles for detached and townhome builds.",
+      date: "March 20, 2024",
+      image: "https://drive-backend-ay8m.onrender.com/image/10i5pds89Tnr4kn4dVQTZ7VQpgR-Mc5tX",
+      link: "https://www.homapp.ca/",
+    },
+    {
+      id: 10,
+      title: "Arbor West Towns",
+      excerpt: "Townhome community with modern appeal.",
+      date: "March 18, 2024",
+      image: "http://drive-backend-ay8m.onrender.com/image/14eVVsgC70bRkoXGLkYYYFltuY1jKA0w-",
+      link: "https://www.homapp.ca/",
+    },
+    {
+      id: 11,
+      title: "Honeystone",
+      excerpt: "Tranquil living in Brampton’s finest townhomes.",
+      date: "March 15, 2024",
+      image: "https://drive-backend-ay8m.onrender.com/image/1zkGvOQU9fgVuWZz358kUz5-uiNNxeSfw",
+      link: "https://www.homapp.ca/",
+    },
+    {
+      id: 12,
+      title: "Peak60 SW",
+      excerpt: "Urban-style townhomes in Edmonton.",
+      date: "March 12, 2024",
+      image: "https://drive-backend-ay8m.onrender.com/image/10FV4S8ias3qQ-skRookgoYSU1dysH9Ui",
+      link: "https://www.homapp.ca/",
+    }
+    ,
+    {
+        id: 13,
+        title: "Hillcrest Homes",
+        excerpt: "Detached homes in a peaceful Brampton setting.",
+        date: "March 16, 2024",
+        image: "https://drive-backend-ay8m.onrender.com/image/1mPQYlrCcISvL97BP65W8DKwtbh85N-ar",
+        link: "https://www.homapp.ca/",
+      },
+      {
+        id: 14,
+        title: "Urban North",
+        excerpt: "Live where city life meets peaceful retreat.",
+        date: "March 14, 2024",
+        image: "https://drive-backend-ay8m.onrender.com/image/12brQGe1RoLueMjbMshnRzmHYFz1JJrKV",
+        link: "https://www.homapp.ca/",
+      }
+  ];
+  

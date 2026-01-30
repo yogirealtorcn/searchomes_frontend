@@ -1,0 +1,47 @@
+/* src/index.css */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Add to your global CSS or relevant component */
+
+
+.filter-group {
+  @apply space-y-3;
+}
+
+.filter-label {
+  @apply flex items-center text-gray-700 font-medium text-sm;
+}
+
+
+@keyframes progress {
+  0% {
+    width: 0;
+    left: 0;
+  }
+  50% {
+    width: 100%;
+    left: 0;
+  }
+  100% {
+    width: 0;
+    left: 100%;
+  }
+}
+
+.loading-seekbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background-color: #FFBB9B;
+  z-index: 9999;
+  animation: progress 1.5s ease-in-out infinite;
+}
+
+.slider-container {
+  touch-action: none;
+  user-select: none;
+}
