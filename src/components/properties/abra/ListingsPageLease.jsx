@@ -19,6 +19,7 @@ import {
   FaHome,
 } from "react-icons/fa";
 import { debounce } from "lodash";
+import { API_BASE_URL } from "../../../config";
 import { BathIcon } from "lucide-react";
 
 // Simple cache implementation
@@ -89,7 +90,7 @@ const ListingPageLease = () => {
 
     try {
       const data = await fetchWithCache(
-        `https://backend-theta-rust-73.vercel.app/api/proxy/Media?$filter=ResourceRecordKey eq '${listingKey}'`,
+        `${API_BASE_URL}/api/proxy/Media?$filter=ResourceRecordKey eq '${listingKey}'`,
         {
           method: "GET",
           headers: {
@@ -137,7 +138,7 @@ const ListingPageLease = () => {
 
     try {
       const data = await fetchWithCache(
-        `https://backend-theta-rust-73.vercel.app/api/proxy/PropertyRooms?$filter=ListingKey eq '${listingKey}'`,
+        `${API_BASE_URL}/api/proxy/PropertyRooms?$filter=ListingKey eq '${listingKey}'`,
         {
           method: "GET",
           headers: {
@@ -213,7 +214,7 @@ const ListingPageLease = () => {
         }
 
         const propertyResponse = await fetchWithCache(
-          `https://backend-theta-rust-73.vercel.app/api/proxy/Property?$top=${itemsPerPage}&$skip=${
+          `${API_BASE_URL}/api/proxy/Property?$top=${itemsPerPage}&$skip=${
             (page - 1) * itemsPerPage
           }${filter}`,
           {
@@ -232,7 +233,7 @@ const ListingPageLease = () => {
         // Fetch media in parallel
         const mediaRequests = propertyData.map((property) =>
           fetchWithCache(
-            `https://backend-theta-rust-73.vercel.app/api/proxy/Media?$filter=ResourceRecordKey eq '${property.ListingKey}'`,
+            `${API_BASE_URL}/api/proxy/Media?$filter=ResourceRecordKey eq '${property.ListingKey}'`,
             {
               method: "GET",
               headers: {

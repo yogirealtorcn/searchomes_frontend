@@ -3,6 +3,7 @@ import { Map, Marker, Popup } from "@vis.gl/react-maplibre";
 import "maplibre-gl/dist/maplibre-gl.css";
 import Supercluster from "supercluster";
 import { useMapFilter } from "../../context/MapFilterContext";
+import { API_BASE_URL } from "../../config";
 
 const MAP_STYLE = "https://demotiles.maplibre.org/style.json";
 
@@ -31,7 +32,7 @@ const MapSec = () => {
     const fetchProperties = async () => {
       try {
         const token = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ2ZW5kb3IvdHJyZWIvODE0OSIsImF1ZCI6IkFtcFVzZXJzUHJkIiwicm9sZXMiOlsiQW1wVmVuZG9yIl0sImlzcyI6InByb2QuYW1wcmUuY2EiLCJleHAiOjI1MzQwMjMwMDc5OSwiaWF0IjoxNzQyNDg3MjI0LCJzdWJqZWN0VHlwZSI6InZlbmRvciIsInN1YmplY3RLZXkiOiI4MTQ5IiwianRpIjoiN2JmNTIzYzY5ZmEzYjliZiIsImN1c3RvbWVyTmFtZSI6InRycmViIn0.pdTKWIHU6PtOu6Qq1NHKJvgSU-yUEVrbqXSNmFG68RE"; // Replace with your actual token
-        const response = await fetch("https://backend-theta-rust-73.vercel.app/api/proxy/Property?$top=100", {
+        const response = await fetch(`${API_BASE_URL}/api/proxy/Property?$top=100`, {
           method: "GET",
           headers: {
             "Content-Type": "application/json",

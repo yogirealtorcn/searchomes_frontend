@@ -22,6 +22,7 @@ import MortgageCalculator from "./MortgageCalculator";
 import ContactForm from "../../contact/contactForm";
 import { BathIcon } from "lucide-react";
 import TimeDisplay from "../../SmallComponent/TimeDisplay";
+import { API_BASE_URL } from "../../../config";
 
 const SearchByLocation = () => {
   const [properties, setProperties] = useState([]);
@@ -117,7 +118,7 @@ const SearchByLocation = () => {
     try {
       if (!searchLocation) return;
 
-      const exactMatchUrl = `https://backend-theta-rust-73.vercel.app/api/proxy/Property?$filter=contains(UnparsedAddress, '${searchLocation}')`;
+      const exactMatchUrl = `${API_BASE_URL}/api/proxy/Property?$filter=contains(UnparsedAddress, '${searchLocation}')`;
       const exactResponse = await fetch(exactMatchUrl, {
         method: "GET",
         headers: {
@@ -165,7 +166,7 @@ const SearchByLocation = () => {
 
       const partialMatchPromises = wordCombinations.map((threeWordQuery) =>
         fetch(
-          `https://backend-theta-rust-73.vercel.app/api/proxy/Property?$filter=contains(UnparsedAddress, '${threeWordQuery}')`,
+          `${API_BASE_URL}/api/proxy/Property?$filter=contains(UnparsedAddress, '${threeWordQuery}')`,
           {
             method: "GET",
             headers: {
@@ -264,7 +265,7 @@ const SearchByLocation = () => {
 
     try {
       const response = await fetch(
-        `https://backend-theta-rust-73.vercel.app/api/proxy/Media?$filter=ResourceRecordKey eq '${listingKey}'`,
+        `${API_BASE_URL}/api/proxy/Media?$filter=ResourceRecordKey eq '${listingKey}'`,
         {
           method: "GET",
           headers: {
@@ -312,7 +313,7 @@ const SearchByLocation = () => {
       }
 
       const response = await fetch(
-        `https://backend-theta-rust-73.vercel.app/api/proxy/Media?$filter=ResourceRecordKey eq '${listingKey}'`,
+        `${API_BASE_URL}/api/proxy/Media?$filter=ResourceRecordKey eq '${listingKey}'`,
         {
           method: "GET",
           headers: {
@@ -371,7 +372,7 @@ const SearchByLocation = () => {
   const fetchPropertyRooms = async (listingKey) => {
     try {
       const response = await fetch(
-        `https://backend-theta-rust-73.vercel.app/api/proxy/PropertyRooms?$filter=ListingKey eq '${listingKey}'`,
+        `${API_BASE_URL}/api/proxy/PropertyRooms?$filter=ListingKey eq '${listingKey}'`,
         {
           method: "GET",
           headers: {
@@ -431,7 +432,7 @@ const SearchByLocation = () => {
   const fetchListingHistoryByAddress = async (address) => {
     try {
       const response = await fetch(
-        `https://backend-theta-rust-73.vercel.app/api/proxy/Property?$filter=contains(UnparsedAddress, '${address}')&$orderby=ModificationTimestamp desc`,
+        `${API_BASE_URL}/api/proxy/Property?$filter=contains(UnparsedAddress, '${address}')&$orderby=ModificationTimestamp desc`,
         {
           method: "GET",
           headers: {

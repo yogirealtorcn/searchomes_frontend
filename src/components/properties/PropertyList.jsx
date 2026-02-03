@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback, useRef } from "react";
 import { FaBed, FaMapMarkerAlt, FaBuilding, FaGlobe, FaMapSigns, FaBriefcase, FaRulerCombined, FaRulerVertical, FaClipboardList, FaMapPin, FaTag, FaMoneyBillWave } from "react-icons/fa";
 import MortgageCalculator from "./abra/MortgageCalculator";
 import ContactForm from "../contact/contactForm";
+import { API_BASE_URL } from "../../config";
 
 // Memoized PropertyCard to prevent unnecessary re-renders
 const PropertyCard = React.memo(({ property, media, onClick }) => {
@@ -59,7 +60,7 @@ const PropertyList = () => {
     setLoading(true);
     try {
       // Fetch from first API
-      const response1 = await fetch(`https://backend-theta-rust-73.vercel.app/api/proxy/Property?$top=10&$skip=${(page - 1) * 10}`, {
+      const response1 = await fetch(`${API_BASE_URL}/api/proxy/Property?$top=10&$skip=${(page - 1) * 10}`, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
@@ -68,7 +69,7 @@ const PropertyList = () => {
       });
 
       // Fetch from second API
-      const response2 = await fetch(`https://backend-theta-rust-73.vercel.app/api/proxy2/Property?$top=10&$skip=${(page - 1) * 10}`, {
+      const response2 = await fetch(`${API_BASE_URL}/api/proxy2/Property?$top=10&$skip=${(page - 1) * 10}`, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
@@ -106,7 +107,7 @@ const PropertyList = () => {
           try {
             // Try first API for media
             let mediaResponse = await fetch(
-              `https://backend-theta-rust-73.vercel.app/api/proxy/Media?$filter=ResourceRecordKey eq '${property.ListingKey}'`,
+              `${API_BASE_URL}/api/proxy/Media?$filter=ResourceRecordKey eq '${property.ListingKey}'`,
               {
                 method: "GET",
                 headers: {
@@ -119,7 +120,7 @@ const PropertyList = () => {
             if (!mediaResponse.ok) {
               // If first API fails, try second API
               mediaResponse = await fetch(
-                `https://backend-theta-rust-73.vercel.app/api/proxy2/Media?$filter=ResourceRecordKey eq '${property.ListingKey}'`,
+                `${API_BASE_URL}/api/proxy2/Media?$filter=ResourceRecordKey eq '${property.ListingKey}'`,
                 {
                   method: "GET",
                   headers: {

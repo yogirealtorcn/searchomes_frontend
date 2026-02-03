@@ -4,9 +4,9 @@ import { ToastContainer } from "react-toastify";
 import { AuthProvider } from "./context/AuthContext";
 import { MapFilterProvider } from "./context/MapFilterContext";
 import Layout from "./Layout";
+import { API_BASE_URL } from "./config";
 
-export const Backendurl =
-  import.meta.env.VITE_BACKEND_URL || "https://searchomes-backend.onrender.com";
+export const Backendurl = API_BASE_URL;
 
 const App = () => {
   return (

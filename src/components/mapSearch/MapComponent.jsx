@@ -17,6 +17,7 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import Supercluster from "supercluster";
 import { useLocation } from "react-router-dom";
+import { API_BASE_URL } from "../../config";
 
 const containerStyle = {
   width: "100%",
@@ -96,7 +97,7 @@ const MapFromDatabase = () => {
       const encodedFilter = encodeURIComponent(
         `ResourceRecordKey eq '${listingKey}'`
       );
-      const url = `https://backend-theta-rust-73.vercel.app/api/proxy/Media?$filter=${encodedFilter}`;
+      const url = `${API_BASE_URL}/api/proxy/Media?$filter=${encodedFilter}`;
 
       console.log("[Media Fetch] Full URL:", url);
 
@@ -352,7 +353,7 @@ const MapFromDatabase = () => {
       // Then try our API
       const formattedQuery = query.trim().replace(/'/g, "''");
       const apiRes = await fetch(
-        `https://backend-theta-rust-73.vercel.app/api/proxy/Property?$top=5&$filter=contains(City, '${formattedQuery}')` +
+        `${API_BASE_URL}/api/proxy/Property?$top=5&$filter=contains(City, '${formattedQuery}')` +
           ` or contains(CityRegion, '${formattedQuery}')` +
           ` or contains(CrossStreet, '${formattedQuery}')` +
           ` or contains(UnparsedAddress, '${formattedQuery}')` +

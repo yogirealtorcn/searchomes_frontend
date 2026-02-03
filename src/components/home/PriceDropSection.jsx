@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowDownRight } from "lucide-react";
+import { API_BASE_URL } from "../../config";
 
 const RegionStats = () => {
   const navigate = useNavigate();
@@ -60,9 +61,9 @@ const RegionStats = () => {
   //   const last7DaysISO = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
   //   const last7DaysFilter = `ModificationTimestamp ge ${last7DaysISO}`;
 
-  //   const totalSoldUrl = `https://backend-theta-rust-73.vercel.app/api/proxy/Property?$count=true&$filter=${locationFilter} and ${soldFilter} and ${last7DaysFilter}`;
+  //   const totalSoldUrl = `${API_BASE_URL}/api/proxy/Property?$count=true&$filter=${locationFilter} and ${soldFilter} and ${last7DaysFilter}`;
 
-  //   const priceDropUrl = `https://backend-theta-rust-73.vercel.app/api/proxy/Property?$count=true&$filter=${locationFilter} and ${forSaleFilter} and ${last7DaysFilter} and PreviousListPrice ne null`;
+  //   const priceDropUrl = `${API_BASE_URL}/api/proxy/Property?$count=true&$filter=${locationFilter} and ${forSaleFilter} and ${last7DaysFilter} and PreviousListPrice ne null`;
 
   //   try {
   //     const [soldRes, dropRes] = await Promise.all([

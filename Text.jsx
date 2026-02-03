@@ -9,6 +9,7 @@ import { MarkerClusterer } from "@googlemaps/markerclusterer";
 import { ArrowRight, MapPin, Search, Filter, X, ChevronDown, ChevronUp } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
+import { API_BASE_URL } from "./src/config";
 
 const containerStyle = {
   width: "100%",
@@ -16,7 +17,7 @@ const containerStyle = {
 };
 
 const DEFAULT_CENTER = { lat: 43.6532, lng: -79.3832 };
-const API_URL = "https://backend-theta-rust-73.vercel.app/api/proxy/Property";
+const API_URL = `${API_BASE_URL}/api/proxy/Property`;
 const GEOCODE_API = "https://maps.googleapis.com/maps/api/geocode/json?address=";
 const BATCH_SIZE = 200;
 const SEARCH_ZOOM_LEVEL = 16;

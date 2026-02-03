@@ -21,6 +21,7 @@ import {
 import { debounce } from "lodash";
 import { BathIcon } from "lucide-react";
 import TimeDisplay from "../../SmallComponent/TimeDisplay";
+import { API_BASE_URL } from "../../../config";
 
 // Simple cache implementation
 const apiCache = new Map();
@@ -96,7 +97,7 @@ const ListingPage = () => {
 
     try {
       const data = await fetchWithCache(
-        `https://backend-theta-rust-73.vercel.app/api/proxy/Media?$filter=ResourceRecordKey eq '${listingKey}'`,
+        `${API_BASE_URL}/api/proxy/Media?$filter=ResourceRecordKey eq '${listingKey}'`,
         {
           method: "GET",
           headers: {
@@ -144,7 +145,7 @@ const ListingPage = () => {
 
     try {
       const data = await fetchWithCache(
-        `https://backend-theta-rust-73.vercel.app/api/proxy/PropertyRooms?$filter=ListingKey eq '${listingKey}'`,
+        `${API_BASE_URL}/api/proxy/PropertyRooms?$filter=ListingKey eq '${listingKey}'`,
         {
           method: "GET",
           headers: {
@@ -237,7 +238,7 @@ const ListingPage = () => {
         }
 
         const propertyResponse = await fetchWithCache(
-          `https://backend-theta-rust-73.vercel.app/api/proxy/Property?$top=${itemsPerPage}&$skip=${
+          `${API_BASE_URL}/api/proxy/Property?$top=${itemsPerPage}&$skip=${
             (page - 1) * itemsPerPage
           }${filter}`,
           {
@@ -256,7 +257,7 @@ const ListingPage = () => {
         // Fetch media in parallel
         const mediaRequests = propertyData.map((property) =>
           fetchWithCache(
-            `https://backend-theta-rust-73.vercel.app/api/proxy/Media?$filter=ResourceRecordKey eq '${property.ListingKey}'`,
+            `${API_BASE_URL}/api/proxy/Media?$filter=ResourceRecordKey eq '${property.ListingKey}'`,
             {
               method: "GET",
               headers: {
@@ -321,7 +322,7 @@ const ListingPage = () => {
   const fetchListingHistoryByAddress = async (address) => {
     try {
       const response = await fetch(
-        `https://backend-theta-rust-73.vercel.app/api/proxy/Property?$filter=contains(UnparsedAddress, '${address}')`,
+        `${API_BASE_URL}/api/proxy/Property?$filter=contains(UnparsedAddress, '${address}')`,
         {
           method: "GET",
           headers: {

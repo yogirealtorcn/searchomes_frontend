@@ -3,6 +3,7 @@ import { Search, MapPin, ArrowRight, Sparkles, Layers } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import logo from "../assets/canadian-flag.svg";
+import { API_BASE_URL } from "../config";
 
 const cities = [
   "Brampton",
@@ -86,7 +87,7 @@ const Hero = () => {
         }
 
         const response = await fetch(
-          `https://backend-theta-rust-73.vercel.app/api/proxy/Property?$top=5&$filter=contains(City, '${formattedQuery}')` +
+          `${API_BASE_URL}/api/proxy/Property?$top=5&$filter=contains(City, '${formattedQuery}')` +
             ` or contains(CityRegion, '${formattedQuery}')` +
             ` or contains(CrossStreet, '${formattedQuery}')` +
             ` or contains(UnparsedAddress, '${formattedQuery}')` +
@@ -270,7 +271,7 @@ const Hero = () => {
           }
 
           const response = await fetch(
-            `https://backend-theta-rust-73.vercel.app/api/proxy/Property?$filter=${encodeURIComponent(
+            `${API_BASE_URL}/api/proxy/Property?$filter=${encodeURIComponent(
               filter
             )}`,
             {
