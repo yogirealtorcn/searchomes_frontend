@@ -5,7 +5,8 @@ import { AuthProvider } from "./context/AuthContext";
 import { MapFilterProvider } from "./context/MapFilterContext";
 import Layout from "./Layout";
 
-export const Backendurl = "https://backend-theta-rust-73.vercel.app"
+export const Backendurl =
+  import.meta.env.VITE_BACKEND_URL || "https://searchomes-backend.onrender.com";
 
 const App = () => {
   return (
