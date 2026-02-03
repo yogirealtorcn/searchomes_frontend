@@ -1,5 +1,4 @@
 export const navLinks = [
-  { name: "Map Search", path: "/map" },
   {
     name: "For Lease",
     path: "/lease/all",
