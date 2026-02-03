@@ -3,7 +3,7 @@ import { Twitter, Facebook, Instagram, Github } from "lucide-react";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import axios from "axios";
-import logo from "../assets/home-regular-241.PNG";
+import logo from "../assets/home-regular-241.png";
 
 // FooterColumn component
 const FooterColumn = ({ title, children, className = "" }) => {
