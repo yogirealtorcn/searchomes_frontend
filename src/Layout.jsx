@@ -68,6 +68,7 @@ const Layout = () => {
         <Route path="/login" element={<Login />} />
         <Route path="/map" element={<MapSearch />} />
         <Route path="/sale/all" element={<ListingsPage />} />
+                {/* show added here  */}
         <Route path="/show/all" element={<ShowListingAfterSearch />} />
         <Route path="/sold-home-search" element={<SoldHomeSearch />} />
         <Route path="/price-drop-search" element={<PriceDropSearch />} />
