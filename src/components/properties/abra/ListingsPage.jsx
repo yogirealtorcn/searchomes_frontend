@@ -29,7 +29,8 @@ import { trackPropertyClick } from "../../../utils/trackEvent";
 import GatedAddress from "../../../components/gated/GatedAddress";
 import GatedPrice from "../../../components/gated/GatedPrice";
 import PropertyViewCount from "../../SmallComponent/PropertyViewCount";
-import PriceRangeFilter, { appendPriceRangeFilter } from "../../../components/gated/PriceRangeFilter";
+import { appendPriceRangeFilter } from "../../../components/gated/PriceRangeFilter";
+import { ListingFilterBar, ListingFilters } from "../ListingFilters";
 import SearchResultsHeader from "../../SmallComponent/SearchResultsHeader";
 import { useClassificationBadges } from "../../../hooks/useClassificationBadges";
 import { useAuth } from "../../../context/AuthContext";
@@ -206,12 +207,10 @@ const ListingPage = () => {
           );
         }
 
-        if (propertyTypeFilter !== "All") {
-          const propertyTypeValue =
-            propertyTypeFilter === "Commercial"
-              ? "Commercial"
-              : "Residential Freehold";
-          filterParts.push(`PropertyType eq '${propertyTypeValue}'`);
+        if (propertyTypeFilter === "Commercial") {
+          filterParts.push(`PropertyType eq 'Commercial'`);
+        } else if (propertyTypeFilter === "Residential") {
+          filterParts.push(`startswith(PropertyType,'Residential')`);
         }
 
         // Add status filter
@@ -369,6 +368,15 @@ const ListingPage = () => {
   // Lazy loaded components
   const MortgageCalculator = React.lazy(() => import("./MortgageCalculator"));
 
+  const filterProps = {
+    propertyType: propertyTypeFilter,
+    status: statusFilter,
+    priceRange,
+    onPropertyTypeChange: setPropertyTypeFilter,
+    onStatusChange: setStatusFilter,
+    onPriceChange: handlePriceChange,
+  };
+
   return (
     <div className="p-4 sm:p-6">
       {/* <h1 className="text-2xl font-bold mb-4">
@@ -377,87 +385,10 @@ const ListingPage = () => {
           : "All Properties for Sale"}
       </h1> */}
 
-      {/* Filter Section */}
-      <div className="md:flex hidden bg-white p-4 -mt-2 rounded-lg shadow-md mb-2">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Property type
-            </label>
-            <select
-              className="w-full p-2 border border-gray-300 rounded-md"
-              value={propertyTypeFilter}
-              onChange={(e) => setPropertyTypeFilter(e.target.value)}
-            >
-              <option value="All">All</option>
-              <option value="Residential">Residential</option>
-              <option value="Commercial">Commercial</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Status
-            </label>
-            <select
-              className="w-full p-2 border border-gray-300 rounded-md"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="All">All</option>
-              <option value="Active">Active</option>
-              {/* <option value="Pending">Pending</option> */}
-              <option value="Sold">Sold</option>
-              <option value="Terminated">Terminated</option>
-            </select>
-          </div>
-
-          <PriceRangeFilter
-            priceRange={priceRange}
-            onChange={handlePriceChange}
-          />
-
-        </div>
-      </div>
+      <ListingFilterBar className="-mt-2" {...filterProps} />
 
       <FilterDrawer open={showFilters} onClose={() => setShowFilters(false)} subtitle="For Sale" onReset={() => { setPropertyTypeFilter("Residential"); setStatusFilter("Active"); setPriceRange({ min: "", max: "" }); }}>
-              <div className="mb-4">
-                <label htmlFor="listingspage-filter-1" className="block text-sm font-medium text-gray-700 mb-1">
-                  Property Type
-                </label>
-                <select id="listingspage-filter-1"
-                  className="w-full p-2 border border-gray-300 rounded-md"
-                  value={propertyTypeFilter}
-                  onChange={(e) => setPropertyTypeFilter(e.target.value)}
-                >
-                  <option value="All">All</option>
-                  <option value="Residential">Residential</option>
-                  <option value="Commercial">Commercial</option>
-                </select>
-              </div>
-
-              <div className="mb-4">
-                <label htmlFor="listingspage-filter-2" className="block text-sm font-medium text-gray-700 mb-1">
-                  Status
-                </label>
-                <select id="listingspage-filter-2"
-                  className="w-full p-2 border border-gray-300 rounded-md"
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                >
-                  <option value="All">All</option>
-                  <option value="Active">Active</option>
-                  <option value="Pending">Pending</option>
-                  <option value="Sold">Sold</option>
-                  <option value="Terminated">Terminated</option>
-                </select>
-              </div>
-
-              <PriceRangeFilter
-                priceRange={priceRange}
-                onChange={handlePriceChange}
-                mobile
-              />
+        <ListingFilters {...filterProps} mobile />
       </FilterDrawer>
 
       <ListingToolbar onOpenFilters={() => setShowFilters(true)} filtersOpen={showFilters}>

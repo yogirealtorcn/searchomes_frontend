@@ -1,7 +1,6 @@
-import React, { useCallback, useId, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useCallback, useState } from "react";
 import SearchResultsHeader from "../SmallComponent/SearchResultsHeader";
-import PriceRangeFilter from "../gated/PriceRangeFilter";
+import { ListingFilterBar, ListingFilters } from "./ListingFilters";
 import PropertyCard from "./abra/PropertyCard";
 import {
   FilterDrawer,
@@ -17,89 +16,6 @@ const DEAL_LABELS = {
   off_market: "Off-Market",
 };
 
-const DEAL_PATHS = {
-  "": "/sale/all",
-  power_of_sale: "/power-of-sale/all",
-  estate: "/estate-sales/all",
-  off_market: "/off-market/all",
-};
-
-const DealFilters = ({
-  propertyType,
-  status,
-  dealCategory,
-  priceRange,
-  onPropertyTypeChange,
-  onStatusChange,
-  onDealChange,
-  onPriceChange,
-  showDealFilter = true,
-  mobile = false,
-}) => {
-  const id = useId();
-  return (
-  <>
-    <div className={mobile ? "mb-4" : ""}>
-      <label htmlFor={`${id}-type`} className="block text-sm font-medium text-gray-700 mb-1">
-        {mobile ? "Property Type" : "Property type"}
-      </label>
-      <select
-        id={`${id}-type`}
-        className="w-full p-2 border border-gray-300 rounded-md"
-        value={propertyType}
-        onChange={(e) => onPropertyTypeChange(e.target.value)}
-      >
-        <option value="All">All</option>
-        <option value="Residential">Residential</option>
-        <option value="Commercial">Commercial</option>
-      </select>
-    </div>
-
-    <div className={mobile ? "mb-4" : ""}>
-      <label htmlFor={`${id}-status`} className="block text-sm font-medium text-gray-700 mb-1">
-        Status
-      </label>
-      <select
-        id={`${id}-status`}
-        className="w-full p-2 border border-gray-300 rounded-md"
-        value={status}
-        onChange={(e) => onStatusChange(e.target.value)}
-      >
-        <option value="All">All</option>
-        <option value="Active">Active</option>
-        <option value="Sold">Sold</option>
-        <option value="Terminated">Terminated</option>
-      </select>
-    </div>
-
-    {showDealFilter ? (
-      <div className={mobile ? "mb-4" : ""}>
-        <label htmlFor={`${id}-deal`} className="block text-sm font-medium text-gray-700 mb-1">
-          Property deals
-        </label>
-        <select
-          id={`${id}-deal`}
-          className="w-full p-2 border border-gray-300 rounded-md"
-          value={dealCategory}
-          onChange={(e) => onDealChange(e.target.value)}
-        >
-          <option value="">All listings</option>
-          <option value="power_of_sale">Power of Sale &amp; Bank-Owned</option>
-          <option value="estate">Estate Sales</option>
-          <option value="off_market">Off-Market</option>
-        </select>
-      </div>
-    ) : null}
-
-    <PriceRangeFilter
-      priceRange={priceRange}
-      onChange={onPriceChange}
-      mobile={mobile}
-    />
-  </>
-  );
-};
-
 const DealListingsLayout = ({
   count = 0,
   location = "",
@@ -112,7 +28,6 @@ const DealListingsLayout = ({
   onPropertyTypeChange,
   onStatusChange,
   onPriceChange,
-  showDealFilter = true,
   listings = [],
   media = {},
   loading = false,
@@ -130,33 +45,20 @@ const DealListingsLayout = ({
   emptyAction,
   mediaPending = false,
 }) => {
-  const navigate = useNavigate();
   const [showFilters, setShowFilters] = useState(false);
   const closeFilters = useCallback(() => setShowFilters(false), []);
-
-  const handleDealChange = (value) => {
-    const path = DEAL_PATHS[value] || "/sale/all";
-    if (value === dealCategory) return;
-    navigate(path);
+  const filterProps = {
+    propertyType,
+    status,
+    priceRange,
+    onPropertyTypeChange,
+    onStatusChange,
+    onPriceChange,
   };
 
   return (
     <div className="p-4 sm:p-6">
-      <div className="md:flex hidden bg-white p-4 -mt-2 rounded-lg shadow-md mb-2">
-        <div className={`grid grid-cols-1 gap-4 ${showDealFilter ? "md:grid-cols-4" : "md:grid-cols-3"}`}>
-          <DealFilters
-            propertyType={propertyType}
-            status={status}
-            dealCategory={dealCategory}
-            priceRange={priceRange}
-            onPropertyTypeChange={onPropertyTypeChange}
-            onStatusChange={onStatusChange}
-            onDealChange={handleDealChange}
-            onPriceChange={onPriceChange}
-            showDealFilter={showDealFilter}
-          />
-        </div>
-      </div>
+      <ListingFilterBar className="-mt-2" {...filterProps} />
 
       <FilterDrawer
         open={showFilters}
@@ -164,18 +66,7 @@ const DealListingsLayout = ({
         subtitle={DEAL_LABELS[dealCategory]}
         onReset={hasCustomFilters ? onReset : undefined}
       >
-        <DealFilters
-          propertyType={propertyType}
-          status={status}
-          dealCategory={dealCategory}
-          priceRange={priceRange}
-          onPropertyTypeChange={onPropertyTypeChange}
-          onStatusChange={onStatusChange}
-          onDealChange={handleDealChange}
-          onPriceChange={onPriceChange}
-          showDealFilter={showDealFilter}
-          mobile
-        />
+        <ListingFilters {...filterProps} mobile />
       </FilterDrawer>
 
       <ListingToolbar onOpenFilters={() => setShowFilters(true)} filtersOpen={showFilters}>

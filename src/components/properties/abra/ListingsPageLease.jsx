@@ -29,7 +29,8 @@ import { trackPropertyClick } from "../../../utils/trackEvent";
 import GatedAddress from "../../../components/gated/GatedAddress";
 import GatedPrice from "../../../components/gated/GatedPrice";
 import PropertyViewCount from "../../SmallComponent/PropertyViewCount";
-import PriceRangeFilter, { appendPriceRangeFilter } from "../../../components/gated/PriceRangeFilter";
+import { appendPriceRangeFilter } from "../../../components/gated/PriceRangeFilter";
+import { ListingFilterBar, ListingFilters } from "../ListingFilters";
 import SearchResultsHeader from "../../SmallComponent/SearchResultsHeader";
 import { useAuth } from "../../../context/AuthContext";
 import { useDebouncedValue, useFilteredPageLoad } from "../../../hooks/useAutoFilters";
@@ -194,12 +195,10 @@ const ListingPageLease = () => {
           );
         }
 
-        if (propertyTypeFilter !== "All") {
-          const propertyTypeValue =
-            propertyTypeFilter === "Commercial"
-              ? "Commercial"
-              : "Residential Freehold";
-          filterParts.push(`PropertyType eq '${propertyTypeValue}'`);
+        if (propertyTypeFilter === "Commercial") {
+          filterParts.push(`PropertyType eq 'Commercial'`);
+        } else if (propertyTypeFilter === "Residential") {
+          filterParts.push(`startswith(PropertyType,'Residential')`);
         }
 
         appendPriceRangeFilter(filterParts, appliedPriceRange, hasAccess);
@@ -317,6 +316,14 @@ const ListingPageLease = () => {
   // Lazy loaded components
   const MortgageCalculator = React.lazy(() => import('./MortgageCalculator'));
 
+  const filterProps = {
+    propertyType: propertyTypeFilter,
+    priceRange,
+    onPropertyTypeChange: setPropertyTypeFilter,
+    onPriceChange: handlePriceChange,
+    priceExample: "$2,500",
+  };
+
   return (
     <div className="p-4 sm:p-6">
       {/* <h1 className="text-2xl font-bold mb-4">
@@ -325,53 +332,10 @@ const ListingPageLease = () => {
           : "All Properties for Lease"}
       </h1> */}
 
-      {/* Filter Section */}
-      <div className="md:flex hidden bg-white p-4 mt-0 rounded-lg shadow-md mb-2">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Property type
-            </label>
-            <select
-              className="w-full p-2 border border-gray-300 rounded-md"
-              value={propertyTypeFilter}
-              onChange={(e) => setPropertyTypeFilter(e.target.value)}
-            >
-              <option value="All">All</option>
-              <option value="Residential">Residential</option>
-              <option value="Commercial">Commercial</option>
-            </select>
-          </div>
+      <ListingFilterBar {...filterProps} />
 
-                    <PriceRangeFilter
-            priceRange={priceRange}
-            onChange={handlePriceChange}
-          />
-
-        </div>
-      </div>
-
-      <FilterDrawer open={showFilters} onClose={() => setShowFilters(false)} subtitle="For Lease" onReset={() => { setPropertyTypeFilter("Residential"); setPriceRange({ min: "", max: "" }); }}>
-              <div className="mb-4">
-                <label htmlFor="listingspagelease-filter-1" className="block text-sm font-medium text-gray-700 mb-1">
-                  Property Type
-                </label>
-                <select id="listingspagelease-filter-1"
-                  className="w-full p-2 border border-gray-300 rounded-md"
-                  value={propertyTypeFilter}
-                  onChange={(e) => setPropertyTypeFilter(e.target.value)}
-                >
-                  <option value="All">All</option>
-                  <option value="Residential">Residential</option>
-                  <option value="Commercial">Commercial</option>
-                </select>
-              </div>
-              <PriceRangeFilter
-                priceRange={priceRange}
-                onChange={handlePriceChange}
-                example="$2,500"
-                mobile
-              />
+      <FilterDrawer open={showFilters} onClose={() => setShowFilters(false)} subtitle="For Lease" onReset={() => { setPropertyTypeFilter("All"); setPriceRange({ min: "", max: "" }); }}>
+        <ListingFilters {...filterProps} mobile />
       </FilterDrawer>
 
       <ListingToolbar onOpenFilters={() => setShowFilters(true)} filtersOpen={showFilters}>
@@ -398,8 +362,8 @@ const ListingPageLease = () => {
         <ListingState
           title="No homes for lease found"
           message="No lease properties match your search."
-          actionLabel={propertyTypeFilter !== "Residential" || priceRange.min || priceRange.max ? "Reset filters" : undefined}
-          onAction={() => { setPropertyTypeFilter("Residential"); setPriceRange({ min: "", max: "" }); }}
+          actionLabel={propertyTypeFilter !== "All" || priceRange.min || priceRange.max ? "Reset filters" : undefined}
+          onAction={() => { setPropertyTypeFilter("All"); setPriceRange({ min: "", max: "" }); }}
         />
       )}
 

@@ -161,7 +161,6 @@ const OffMarket = () => {
       listingLabel="Off-Market Homes"
       listingLabelSingular="Off-Market Home"
       dealCategory="off_market"
-      showDealFilter={false}
       propertyType={propertyType}
       status={status}
       priceRange={priceRange}

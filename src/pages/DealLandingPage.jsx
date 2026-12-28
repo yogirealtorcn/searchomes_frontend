@@ -13,6 +13,7 @@ import {
 import { trackAnalyticsEvent } from "../analytics/track";
 import { markSearchSignup } from "../hooks/usePromptSignupOnSearch";
 import { buildDealListingPath } from "../utils/dealListingQuery";
+import { useLandingFilters } from "../hooks/useAutoFilters";
 import powerOfSaleImage from "../assets/property-deals/power-of-sale.jpg";
 import PowerOfSaleGuide from "../components/properties/PowerOfSaleGuide";
 import DealLandingView, { FEATURED_LIMIT } from "../components/properties/DealLandingView";
@@ -34,7 +35,7 @@ const CATEGORY_CONFIG = {
     countLabel: "Active listings",
     singleLabel: "Active listing",
     featuredHeading: "Featured power of sale homes",
-    emptyMessage: "No power of sale homes found here. Try another city or select All Ontario.",
+    emptyMessage: "No power of sale homes are available right now.",
     ctaTitle: "Power of sale homes in Ontario",
     ctaLabel: "View all listings",
     pageTitle: "Power of Sale Homes in Ontario | Searchomes",
@@ -108,10 +109,7 @@ const DealLandingPage = ({ category }) => {
   const { hasAccess, openSignup, loading: authLoading } = useAuth();
   const [heroQuery, setHeroQuery] = useState("");
   const featuredLocation = "All Ontario";
-  const propertyType = "Residential";
-  const status = "Active";
-  const priceRange = { min: "", max: "" };
-  const debouncedPriceRange = priceRange;
+  const { propertyType, status, debouncedPriceRange, filters } = useLandingFilters();
   const [listings, setListings] = useState([]);
   const [privateStats, setPrivateStats] = useState(null);
   const [powerStats, setPowerStats] = useState(null);
@@ -356,6 +354,7 @@ const DealLandingPage = ({ category }) => {
   const isPowerOfSale = config.key === "power_of_sale";
   return (
     <DealLandingView
+      filters={filters}
       content={config}
       query={heroQuery}
       setQuery={setHeroQuery}

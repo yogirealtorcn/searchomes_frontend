@@ -10,16 +10,50 @@ const PriceRangeFilter = ({
   className = "",
   mobile = false,
   example = "$500,000",
+  aligned = false,
 }) => {
   const { hasAccess } = useAuth();
   const id = useId();
   if (!hasAccess) return null;
 
+  if (aligned && !mobile) {
+    return (
+      <fieldset className={`min-w-0 ${className}`}>
+        <legend className="listing-filter-label">Price Range</legend>
+        <div className="flex items-center gap-2">
+          <input
+            type="number"
+            inputMode="numeric"
+            aria-label="Minimum price"
+            placeholder="Min"
+            className="listing-filter-control flex-1"
+            value={priceRange?.min ?? ""}
+            onChange={(e) => onChange(e, "min")}
+            min="0"
+            step="10000"
+          />
+          <span className="text-[#697586]" aria-hidden="true">–</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            aria-label="Maximum price"
+            placeholder="Max"
+            className="listing-filter-control flex-1"
+            value={priceRange?.max ?? ""}
+            onChange={(e) => onChange(e, "max")}
+            min={priceRange?.min || 0}
+            step="10000"
+          />
+        </div>
+      </fieldset>
+    );
+  }
+
   const inputClass = `w-full min-w-0 p-2 border border-gray-300 rounded-md ${mobile ? "min-h-11 text-base" : ""}`;
 
   return (
     <fieldset className={`min-w-0 ${mobile ? `mb-4 ${className}` : className}`}>
-      <legend className="block text-sm font-medium text-gray-700 mb-1">
+      <legend className={aligned ? "listing-filter-label" : "block text-sm font-medium text-gray-700 mb-1"}>
         Price Range
       </legend>
       <div className={mobile ? "grid grid-cols-2 gap-3" : "flex items-end gap-2"}>

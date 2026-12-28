@@ -607,6 +607,71 @@
 .filter-sheet-body legend { float: left; width: 100%; }
 .filter-sheet-body legend + * { clear: both; }
 
+.listing-filter-bar {
+  display: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 8px;
+  padding: 16px;
+  border: 1px solid #e5e9ef;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(20, 35, 51, 0.06);
+}
+@media (min-width: 768px) {
+  .listing-filter-bar { display: grid; }
+}
+.listing-filter-label {
+  display: block;
+  float: left;
+  width: 100%;
+  margin-bottom: 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  color: #142333;
+}
+.listing-filter-label + * { clear: both; }
+.listing-filter-control {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  border: 1px solid #d7dee6;
+  border-radius: 10px;
+  background-color: #fff;
+  padding: 8px 12px;
+  font-size: 0.9375rem;
+  color: #142333;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.listing-filter-control::placeholder { color: #8a96a5; }
+select.listing-filter-control {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 40px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23697586' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+}
+.listing-filter-control:hover { border-color: #aeb9c6; }
+.listing-filter-control:focus {
+  border-color: #397dcd;
+  box-shadow: 0 0 0 3px rgba(135, 188, 255, 0.35);
+  outline: none;
+}
+.deal-landing-filters {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+@media (min-width: 768px) {
+  .deal-landing-filters { display: block; margin-bottom: 20px; }
+  .deal-landing-filters .listing-filter-bar { margin-bottom: 0; }
+}
+
 /* Map search */
 .map-canvas {
   height: max(320px, calc(100dvh - 9rem));
