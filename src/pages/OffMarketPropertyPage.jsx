@@ -7,6 +7,7 @@ import { useAuth } from "../context/AuthContext";
 import GatedPrice from "../components/gated/GatedPrice";
 import PropertyImage from "../components/properties/abra/PropertyImage";
 import { ListingState } from "../components/properties/ListingResults";
+import showInterestToast from "../components/properties/showInterestToast";
 import { listingBathrooms, listingBedrooms } from "../utils/listingCounts";
 
 const placeLine = (property) =>
@@ -21,7 +22,6 @@ const OffMarketPropertyPage = () => {
   const [error, setError] = useState("");
   const [activeImage, setActiveImage] = useState(0);
   const [interest, setInterest] = useState("idle");
-  const [interestMessage, setInterestMessage] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const interestLock = useRef(false);
@@ -35,7 +35,6 @@ const OffMarketPropertyPage = () => {
       setLoadFailed(false);
       setActiveImage(0);
       setInterest("idle");
-      setInterestMessage("");
       try {
         const res = await authFetch(`${API_BASE_URL}/api/off-market/${encodeURIComponent(id)}`);
         const data = await res.json().catch(() => ({}));
@@ -88,7 +87,6 @@ const OffMarketPropertyPage = () => {
     if (interestLock.current) return;
     interestLock.current = true;
     setInterest("sending");
-    setInterestMessage("");
     try {
       const res = await authFetch(`${API_BASE_URL}/api/off-market/leads`, {
         method: "POST",
@@ -105,10 +103,22 @@ const OffMarketPropertyPage = () => {
         throw new Error(data?.message || "Unable to send your interest");
       }
       setInterest("sent");
-      setInterestMessage("Thanks — we received your interest.");
-    } catch (err) {
+      showInterestToast({
+        listingKey: property.id,
+        tone: "success",
+        title: "Interest received",
+        body: "We’ve received your interest in this property.",
+        autoClose: 5000,
+      });
+    } catch {
       setInterest("idle");
-      setInterestMessage(err.message || "Unable to send your interest");
+      showInterestToast({
+        listingKey: property.id,
+        tone: "error",
+        title: "Couldn’t send interest",
+        body: "We couldn’t send your interest. Please try again.",
+        autoClose: 8000,
+      });
     } finally {
       interestLock.current = false;
     }
@@ -197,16 +207,11 @@ const OffMarketPropertyPage = () => {
               onClick={sendInterest}
               disabled={interest === "sending" || interest === "sent"}
               aria-busy={interest === "sending"}
-              className="min-h-11 rounded-lg bg-[#397DCD] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#2f6bb3] disabled:opacity-60"
+              className={`min-h-11 whitespace-nowrap rounded-lg px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-default ${interest === "sent" ? "bg-[#24558F]" : "bg-[#397DCD] hover:bg-[#2f6bb3] disabled:opacity-60"}`}
             >
               {interest === "sending" ? "Sending..." : interest === "sent" ? "Interest sent" : "Interested"}
             </button>
           </div>
-          {interestMessage ? (
-            <p role="status" className={`mt-2 text-sm ${interest === "sent" ? "text-[#24558F]" : "text-red-600"}`}>
-              {interestMessage}
-            </p>
-          ) : null}
 
           <dl className="mt-6 grid grid-cols-2 gap-3 text-sm text-gray-700">
             {[

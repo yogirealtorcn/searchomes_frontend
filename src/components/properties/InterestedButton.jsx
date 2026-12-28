@@ -1,43 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { toast } from "react-toastify";
 import { API_BASE_URL } from "../../config";
 import { useAuth } from "../../context/AuthContext";
 import { authFetch } from "../../utils/authFetch";
 import { trackEvent } from "../../utils/trackEvent";
-import InterestToast from "./InterestToast";
+import showInterestToast from "./showInterestToast";
 
 const REQUEST_TIMEOUT_MS = 15000;
-
-const interestToastId = (listingKey, tone) =>
-  `property-interest-${tone}-${listingKey}`;
-
-const showInterestToast = ({ listingKey, tone, title, body, autoClose }) => {
-  toast(
-    ({ closeToast }) => (
-      <InterestToast
-        title={title}
-        body={body}
-        tone={tone}
-        closeToast={closeToast}
-      />
-    ),
-    {
-      toastId: interestToastId(listingKey, tone),
-      position: "bottom-right",
-      autoClose,
-      type: tone === "error" ? "error" : "success",
-      hideProgressBar: false,
-      closeOnClick: false,
-      pauseOnHover: true,
-      pauseOnFocusLoss: true,
-      draggable: false,
-      closeButton: false,
-      icon: false,
-      className: "interest-toastify",
-    }
-  );
-};
 
 const fetchWithTimeout = async (url, options = {}) => {
   const controller = new AbortController();
