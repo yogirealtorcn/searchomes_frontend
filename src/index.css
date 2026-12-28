@@ -626,6 +626,9 @@
 }
 .listing-filter-bar > div { width: 180px; }
 .listing-filter-bar > fieldset { width: 280px; }
+.search-filter-bar > div { width: 140px; }
+.search-filter-bar > div:nth-child(n + 5) { width: 90px; }
+.search-filter-bar > fieldset { width: 240px; }
 .listing-filter-label {
   display: block;
   float: left;

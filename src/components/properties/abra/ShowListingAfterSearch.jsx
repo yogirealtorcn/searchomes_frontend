@@ -1041,123 +1041,115 @@ const ShowListingAfterSearch = () => {
   return (
     <div className="p-4 sm:p-6">
       {/* Filter Section */}
-      <div className="md:flex hidden bg-white p-4 -mt-10 rounded-lg shadow-md mb-2">
-        <div className="grid grid-cols-1 md:grid-cols-7 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Property Type
-            </label>
-            <select
-              className="w-full p-2 border border-gray-300 rounded-md"
-              value={propertyTypeFilter}
-              onChange={(e) => setPropertyTypeFilter(e.target.value)}
-            >
-              <option value="">All</option>
-              <option value="Detached">Detached</option>
-              {/* <option value="Semi Detached">Semi Detached</option> */}
-              <option value="Condo">Condo</option>
-              <option value="Multiplex">Multiplex</option>
-              <option value="Townhouse">Townhouse</option>
-              <option value="Commercial">Commercial</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Age (years)
-            </label>
-            <select
-              className="w-full p-2 border border-gray-300 rounded-md"
-              value={ageFilter}
-              onChange={(e) => setAgeFilter(e.target.value)}
-            >
-              {/* <option value="new">New Construction</option> */}
-              <option value="All">All</option>
-
-              <option value="0-5">0-5 years</option>
-              <option value="6-10">6-10 years</option>
-              <option value="new">0-20 years</option>
-              <option value="21-30">21-30 years</option>
-              <option value="31-50">31-50 years</option>
-              <option value="51-99">51-99 years</option>
-              <option value="100+">100+ years</option>
-              <option value="unknown">Unknown age</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Status
-            </label>
-            <select
-              className="w-full p-2 border border-gray-300 rounded-md"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="Active">Active</option>
-              <option value="Pending">Pending</option>
-              <option value="Sold">Sold</option>
-              <option value="All">All</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Transaction Type
-            </label>
-            <select
-              className="w-full p-2 border border-gray-300 rounded-md"
-              value={transactionTypeFilter}
-              onChange={(e) => setTransactionTypeFilter(e.target.value)}
-            >
-              <option value="All">All</option>
-              <option value="For Sale">For Sale</option>
-              <option value="For Lease">For Lease</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Beds
-            </label>
-            <select
-              className="w-full p-2 border border-gray-300 rounded-md"
-              value={bedFilter}
-              onChange={handleBedFilterChange}
-            >
-              <option value="">Any</option>
-              <option value="1">1</option>
-              <option value="2">2</option>
-              <option value="3">3</option>
-              <option value="4">4</option>
-              <option value="5">5+</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Bath
-            </label>
-            <select
-              className="w-full p-2 border border-gray-300 rounded-md"
-              value={bathFilter}
-              onChange={handleBathFilterChange}
-            >
-              <option value="">Any</option>
-              <option value="1">1</option>
-              <option value="2">2</option>
-              <option value="3">3</option>
-              <option value="4">4</option>
-              <option value="5">5+</option>
-            </select>
-          </div>
-
-          <PriceRangeFilter
-            priceRange={priceRange}
-            onChange={handlePriceChange}
-          />
-
+      <div className="listing-filter-bar search-filter-bar">
+        <div className="min-w-0">
+          <label htmlFor="search-filter-1" className="listing-filter-label">Property Type</label>
+          <select
+            id="search-filter-1"
+            className="listing-filter-control"
+            value={propertyTypeFilter}
+            onChange={(e) => setPropertyTypeFilter(e.target.value)}
+          >
+            <option value="">All</option>
+            <option value="Detached">Detached</option>
+            {/* <option value="Semi Detached">Semi Detached</option> */}
+            <option value="Condo">Condo</option>
+            <option value="Multiplex">Multiplex</option>
+            <option value="Townhouse">Townhouse</option>
+            <option value="Commercial">Commercial</option>
+          </select>
         </div>
+
+        <div className="min-w-0">
+          <label htmlFor="search-filter-2" className="listing-filter-label">Age (years)</label>
+          <select
+            id="search-filter-2"
+            className="listing-filter-control"
+            value={ageFilter}
+            onChange={(e) => setAgeFilter(e.target.value)}
+          >
+            {/* <option value="new">New Construction</option> */}
+            <option value="All">All</option>
+
+            <option value="0-5">0-5 years</option>
+            <option value="6-10">6-10 years</option>
+            <option value="new">0-20 years</option>
+            <option value="21-30">21-30 years</option>
+            <option value="31-50">31-50 years</option>
+            <option value="51-99">51-99 years</option>
+            <option value="100+">100+ years</option>
+            <option value="unknown">Unknown age</option>
+          </select>
+        </div>
+
+        <div className="min-w-0">
+          <label htmlFor="search-filter-3" className="listing-filter-label">Status</label>
+          <select
+            id="search-filter-3"
+            className="listing-filter-control"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="Active">Active</option>
+            <option value="Pending">Pending</option>
+            <option value="Sold">Sold</option>
+            <option value="All">All</option>
+          </select>
+        </div>
+
+        <div className="min-w-0">
+          <label htmlFor="search-filter-4" className="listing-filter-label">Transaction Type</label>
+          <select
+            id="search-filter-4"
+            className="listing-filter-control"
+            value={transactionTypeFilter}
+            onChange={(e) => setTransactionTypeFilter(e.target.value)}
+          >
+            <option value="All">All</option>
+            <option value="For Sale">For Sale</option>
+            <option value="For Lease">For Lease</option>
+          </select>
+        </div>
+
+        <div className="min-w-0">
+          <label htmlFor="search-filter-5" className="listing-filter-label">Beds</label>
+          <select
+            id="search-filter-5"
+            className="listing-filter-control"
+            value={bedFilter}
+            onChange={handleBedFilterChange}
+          >
+            <option value="">Any</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5+</option>
+          </select>
+        </div>
+
+        <div className="min-w-0">
+          <label htmlFor="search-filter-6" className="listing-filter-label">Bath</label>
+          <select
+            id="search-filter-6"
+            className="listing-filter-control"
+            value={bathFilter}
+            onChange={handleBathFilterChange}
+          >
+            <option value="">Any</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5+</option>
+          </select>
+        </div>
+
+        <PriceRangeFilter
+          priceRange={priceRange}
+          onChange={handlePriceChange}
+          aligned
+        />
       </div>
 
       <FilterDrawer open={showFilters} onClose={() => setShowFilters(false)} subtitle={transactionTypeFilter === "All" ? "All listings" : transactionTypeFilter} onReset={() => { setPropertyTypeFilter("Residential Freehold"); setAgeFilter("new"); setStatusFilter("New"); setTransactionTypeFilter("For Sale"); setBedFilter(""); setBathFilter(""); setPriceRange({ min: "", max: "" }); }}>
