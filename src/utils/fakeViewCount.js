@@ -46,7 +46,7 @@ function partialDayViews(key, remMs) {
 /**
  * Fake but realistic listing view count.
  * - Seeded only by ListingKey
- * - Same clock as "X ago" badge when using ModificationTimestamp
+ * - Counts from the listing's start date
  * - Minutes / hours / days scaled realistically
  * - Monotonic: count never shrinks as the listing ages
  */
@@ -75,18 +75,22 @@ export function getFakeViewCount(listingKey, listedAt) {
 }
 
 /**
- * Same timestamp as TimeDisplay on cards (ModificationTimestamp),
- * so "1 day ago" and view count stay in sync.
+ * Start date for the view count. ListingContractDate is fixed and is present
+ * on both live and stored listings, so the count never resets after an edit
+ * and matches between the card and the property page.
  */
 export function getListingTimestamp(property) {
   if (!property) return null;
-  return (
-    property.ModificationTimestamp ||
+  const value =
+    property.ListingContractDate ||
     property.OriginalEntryTimestamp ||
+    property.ModificationTimestamp ||
     property.createdAt ||
-    property.updatedAt ||
-    null
-  );
+    property.updatedAt;
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toISOString().slice(0, 10);
 }
 
 const SITE_SEED = "searchhomes-site-viewers";

@@ -669,7 +669,6 @@ const SoldHomeSearch = () => {
               showArea={false}
               showTime={!soldLabel}
               priceExtra={soldLabel ? <p className="mt-1 text-sm text-gray-700">Sold on {soldLabel}</p> : null}
-              afterPrice={<PropertyViewCount property={property} className="mt-0.5" />}
             />
           );
         })}

@@ -510,7 +510,6 @@ const SearchByLocation = () => {
                 typeLabel={property.PropertySubType}
                 showCounty={false}
                 showArea={false}
-                afterPrice={<PropertyViewCount property={property} className="mt-0.5" />}
                 onPrevImage={multiple ? () => setMediaData((prev) => ({
                   ...prev,
                   [property.ListingKey]: [images[images.length - 1], ...images.slice(0, -1)],

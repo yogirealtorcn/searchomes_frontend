@@ -647,7 +647,6 @@ const PriceDropSearch = () => {
                   </div>
                 ) : null
               }
-              afterPrice={<PropertyViewCount property={property} className="mt-0.5" />}
             />
           );
         })}

@@ -136,7 +136,6 @@ const PropertyCard = ({ property, imageUrl, onClick }) => (
     typeLabel={property.PropertySubType || property.BoardPropertyType}
     showTime={false}
     showArea={false}
-    afterPrice={<PropertyViewCount property={property} className="mt-0.5" />}
   />
 );
 

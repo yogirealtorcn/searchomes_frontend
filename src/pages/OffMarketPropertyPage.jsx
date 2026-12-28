@@ -8,6 +8,7 @@ import GatedPrice from "../components/gated/GatedPrice";
 import PropertyImage from "../components/properties/abra/PropertyImage";
 import { ListingState } from "../components/properties/ListingResults";
 import showInterestToast from "../components/properties/showInterestToast";
+import PropertyViewCount from "../components/SmallComponent/PropertyViewCount";
 import { listingBathrooms, listingBedrooms } from "../utils/listingCounts";
 
 const placeLine = (property) =>
@@ -212,6 +213,7 @@ const OffMarketPropertyPage = () => {
               {interest === "sending" ? "Sending..." : interest === "sent" ? "Interest sent" : "Interested"}
             </button>
           </div>
+          <PropertyViewCount property={cardProperty} size="lg" className="mt-3" />
 
           <dl className="mt-6 grid grid-cols-2 gap-3 text-sm text-gray-700">
             {[

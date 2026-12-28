@@ -5,6 +5,7 @@ import { useAuth } from "../../context/AuthContext";
 import GatedPrice from "../gated/GatedPrice";
 import GatedAddress from "../gated/GatedAddress";
 import PropertyImage from "../properties/abra/PropertyImage";
+import PropertyViewCount from "../SmallComponent/PropertyViewCount";
 import { listingBathrooms, listingBedrooms } from "../../utils/listingCounts";
 
 const cleanPart = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
@@ -104,6 +105,7 @@ const DealListingCardBody = ({ property }) => {
           property={property}
           className="break-words text-[22px] md:whitespace-nowrap md:text-[23px] font-bold leading-7 text-[#142333]"
         />
+        <PropertyViewCount property={property} className="mt-1.5" />
 
         {addressLocked ? (
           <GatedAddress

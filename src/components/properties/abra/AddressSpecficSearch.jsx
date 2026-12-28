@@ -711,7 +711,6 @@ const AddressSpecficSearch = () => {
             typeLabel={property.PropertySubType}
             showCounty={false}
             showArea={false}
-            afterPrice={<PropertyViewCount property={property} className="mt-0.5" />}
           />
         ))}
       </div>

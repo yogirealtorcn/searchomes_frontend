@@ -2,6 +2,7 @@ import PropTypes from "prop-types";
 import { forwardRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import TimeDisplay from "../../SmallComponent/TimeDisplay";
+import PropertyViewCount from "../../SmallComponent/PropertyViewCount";
 import GatedAddress from "../../gated/GatedAddress";
 import GatedPrice from "../../gated/GatedPrice";
 import ClassificationBadge from "../../classification/ClassificationBadge";
@@ -39,7 +40,6 @@ const PropertyCard = forwardRef(function PropertyCard(
     showCounty = true,
     showArea = true,
     priceExtra,
-    afterPrice,
     onPrevImage,
     onNextImage,
     photoProps,
@@ -119,7 +119,7 @@ const PropertyCard = forwardRef(function PropertyCard(
           />
           {priceExtra}
         </div>
-        {afterPrice}
+        <PropertyViewCount property={property} className="mt-0.5" />
         {facts.length ? (
           <p className="text-sm leading-5 text-gray-700">{facts.join(" • ")}</p>
         ) : null}
@@ -147,7 +147,6 @@ PropertyCard.propTypes = {
   showCounty: PropTypes.bool,
   showArea: PropTypes.bool,
   priceExtra: PropTypes.node,
-  afterPrice: PropTypes.node,
   onPrevImage: PropTypes.func,
   onNextImage: PropTypes.func,
   photoProps: PropTypes.object,
