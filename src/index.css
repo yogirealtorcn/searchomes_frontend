@@ -609,39 +609,43 @@
 
 .listing-filter-bar {
   display: none;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 16px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  width: fit-content;
+  max-width: 100%;
   margin-bottom: 8px;
-  padding: 16px;
+  padding: 10px 12px 12px;
   border: 1px solid #e5e9ef;
-  border-radius: 12px;
+  border-radius: 10px;
   background: #fff;
-  box-shadow: 0 1px 3px rgba(20, 35, 51, 0.06);
+  box-shadow: 0 1px 2px rgba(20, 35, 51, 0.05);
 }
 @media (min-width: 768px) {
-  .listing-filter-bar { display: grid; }
+  .listing-filter-bar { display: flex; }
 }
+.listing-filter-bar > div { width: 180px; }
+.listing-filter-bar > fieldset { width: 280px; }
 .listing-filter-label {
   display: block;
   float: left;
   width: 100%;
-  margin-bottom: 6px;
-  font-size: 0.8125rem;
+  margin-bottom: 4px;
+  font-size: 0.75rem;
   font-weight: 600;
-  line-height: 1.25rem;
+  line-height: 1rem;
   color: #142333;
 }
 .listing-filter-label + * { clear: both; }
 .listing-filter-control {
   width: 100%;
   min-width: 0;
-  height: 44px;
+  height: 36px;
   border: 1px solid #d7dee6;
-  border-radius: 10px;
+  border-radius: 8px;
   background-color: #fff;
-  padding: 8px 12px;
-  font-size: 0.9375rem;
+  padding: 6px 10px;
+  font-size: 0.875rem;
   color: #142333;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
@@ -649,12 +653,23 @@
 select.listing-filter-control {
   appearance: none;
   -webkit-appearance: none;
-  padding-right: 40px;
+  padding-right: 32px;
   text-overflow: ellipsis;
   cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23697586' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 14px center;
+  background-position: right 10px center;
+  background-size: 14px;
+}
+.filter-sheet-body .listing-filter-control {
+  height: 44px;
+  border-radius: 10px;
+  font-size: 16px;
+}
+.filter-sheet-body select.listing-filter-control {
+  padding: 8px 36px 8px 12px;
+  background-position: right 12px center;
+  background-size: 16px;
 }
 .listing-filter-control:hover { border-color: #aeb9c6; }
 .listing-filter-control:focus {

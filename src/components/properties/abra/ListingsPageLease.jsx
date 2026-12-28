@@ -187,7 +187,7 @@ const ListingPageLease = () => {
       const isStale = () => requestId !== latestRequest.current;
       { setLoadError(false); setLoading(true); }
       try {
-        let filterParts = [`TransactionType eq 'For Lease'`];
+        let filterParts = [`TransactionType eq 'For Lease'`, `StandardStatus eq 'Active'`];
 
         if (searchLocation) {
           filterParts.push(
