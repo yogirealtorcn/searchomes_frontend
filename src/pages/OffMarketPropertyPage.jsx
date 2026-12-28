@@ -5,6 +5,9 @@ import { API_BASE_URL } from "../config";
 import { authFetch } from "../utils/authFetch";
 import { rememberCampaignParams } from "../utils/trackEvent";
 import { useAuth } from "../context/AuthContext";
+import { offMarketRecommendations } from "../utils/recommendations";
+import { mapOffMarketListing } from "../components/home/PropertyDealsSection";
+import SimilarHomes from "../components/properties/SimilarHomes";
 import GatedPrice from "../components/gated/GatedPrice";
 import PropertyImage from "../components/properties/abra/PropertyImage";
 import { ListingState } from "../components/properties/ListingResults";
@@ -20,6 +23,7 @@ const OffMarketPropertyPage = () => {
   const navigate = useNavigate();
   const { hasAccess, loading: authLoading, user, openSignup } = useAuth();
   const [property, setProperty] = useState(null);
+  const [inventory, setInventory] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [activeImage, setActiveImage] = useState(0);
@@ -27,6 +31,28 @@ const OffMarketPropertyPage = () => {
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const interestLock = useRef(false);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [id]);
+
+  // Reuse the same public inventory when navigating between recommendations.
+  useEffect(() => {
+    if (authLoading) return;
+    const controller = new AbortController();
+    setInventory(null);
+    authFetch(`${API_BASE_URL}/api/off-market`, { signal: controller.signal })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => {
+        if (!controller.signal.aborted && data?.success && Array.isArray(data.properties)) {
+          setInventory(data.properties);
+        }
+      })
+      .catch(() => {
+        // A failed recommendation request should leave the property usable.
+      });
+    return () => controller.abort();
+  }, [authLoading, hasAccess, reloadKey]);
 
   useEffect(() => {
     if (!id || authLoading) return undefined;
@@ -255,6 +281,14 @@ const OffMarketPropertyPage = () => {
           </div>
         </section>
       ) : null}
+
+      {inventory && (
+        <SimilarHomes
+          offMarket
+          property={cardProperty}
+          recommendations={offMarketRecommendations(property, inventory).map(mapOffMarketListing)}
+        />
+      )}
     </div>
   );
 };

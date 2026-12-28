@@ -340,6 +340,7 @@ const ListingPageLease = () => {
 
       <ListingToolbar onOpenFilters={() => setShowFilters(true)} filtersOpen={showFilters}>
         <SearchResultsHeader
+          showSearchActivity
           listingLabel="Homes for Lease"
           listingLabelSingular="Home for Lease"
           count={loadError ? null : totalHomesForSale}

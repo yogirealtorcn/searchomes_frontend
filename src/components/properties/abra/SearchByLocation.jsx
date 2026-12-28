@@ -481,6 +481,7 @@ const SearchByLocation = () => {
       ) : (
         <ListingToolbar>
           <SearchResultsHeader
+            showSearchActivity
             count={loadError ? null : properties.length}
             loading={loading}
             showLabel

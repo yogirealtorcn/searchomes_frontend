@@ -1,5 +1,5 @@
 import PropertyCard from "./PropertyCard";
-import { FilterDrawer, ListingSearchForm, ListingSkeletonGrid, ListingState, ListingToolbar } from "../ListingResults";
+import { FilterDrawer, ListingSkeletonGrid, ListingState, ListingToolbar } from "../ListingResults";
 import { propertyPath } from "../../../utils/propertyUrl";
 import React, { useState, useEffect, useRef } from "react";
 import { useLocation, useNavigate} from "react-router-dom";
@@ -1270,15 +1270,9 @@ const ShowListingAfterSearch = () => {
               />
       </FilterDrawer>
 
-      <ListingSearchForm
-        value={searchLocation || ""}
-        dropParams={["city"]}
-        label="Search by location"
-        placeholder="City, neighbourhood or address"
-      />
-
       <ListingToolbar onOpenFilters={() => setShowFilters(true)} filtersOpen={showFilters}>
         <SearchResultsHeader
+          showSearchActivity
           count={loadError && properties.length === 0 ? null : totalHomesForSale}
           loading={loading && properties.length === 0}
           showLabel
@@ -1290,7 +1284,7 @@ const ShowListingAfterSearch = () => {
 
       {!searchLocation && (
         <p className="mb-3 text-sm text-[#697586]">
-          Showing listings from all locations. Enter a city or neighbourhood to narrow the results.
+          Showing listings from all locations.
         </p>
       )}
 

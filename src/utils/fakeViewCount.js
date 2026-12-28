@@ -1,4 +1,4 @@
-const MS_PER_DAY = 86400000;
+export const MS_PER_DAY = 86400000;
 const MS_PER_HOUR = 3600000;
 const MS_PER_MIN = 60000;
 
@@ -16,11 +16,13 @@ function hashString(str) {
 }
 
 function dailyBucket(key, dayIndex) {
-  return MIN_DAILY + (hashString(`${key}:d:${dayIndex}`) % DAILY_SPAN);
+  // Mix the day before the listing key for varied increments. Preserve the hero's seed.
+  const seed = key === SITE_SEED ? `${key}:d:${dayIndex}` : `${dayIndex}:d:${key}`;
+  return MIN_DAILY + (hashString(seed) % DAILY_SPAN);
 }
 
 /**
- * Partial-day views (aligned with TimeDisplay: m / hr / days).
+ * Partial-day growth for the site-wide hero only.
  * Always < 75 so a completed day bucket stays higher.
  * Monotonic: minutes ≤ ~18, hours ~18–74 as time grows.
  */
@@ -44,11 +46,8 @@ function partialDayViews(key, remMs) {
 }
 
 /**
- * Fake but realistic listing view count.
- * - Seeded only by ListingKey
- * - Counts from the listing's start date
- * - Minutes / hours / days scaled realistically
- * - Monotonic: count never shrinks as the listing ages
+ * Each completed listing day contributes a stable 75–150 simulated views.
+ * All visitors see the same daily total, including after a refresh.
  */
 export function getFakeViewCount(listingKey, listedAt) {
   if (listingKey == null || listingKey === "") return null;
@@ -60,9 +59,6 @@ export function getFakeViewCount(listingKey, listedAt) {
   const key = String(listingKey);
 
   const fullDays = Math.floor(ageMs / MS_PER_DAY);
-  const remMs = ageMs % MS_PER_DAY;
-
-  // Minutes, seconds, and hours stay hidden. Count starts once the listing is at least 1 day old.
   if (fullDays < 1) return null;
 
   let views = 0;
@@ -70,27 +66,26 @@ export function getFakeViewCount(listingKey, listedAt) {
     views += dailyBucket(key, d);
   }
 
-  views += partialDayViews(key, remMs);
-  return Math.max(1, views);
+  return views;
 }
 
-/**
- * Start date for the view count. ListingContractDate is fixed and is present
- * on both live and stored listings, so the count never resets after an edit
- * and matches between the card and the property page.
- */
+// The badge and simulated views both measure time since the last MLS update.
+// Manual off-market properties use their creation date.
 export function getListingTimestamp(property) {
   if (!property) return null;
-  const value =
-    property.ListingContractDate ||
-    property.OriginalEntryTimestamp ||
-    property.ModificationTimestamp ||
-    property.createdAt ||
-    property.updatedAt;
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toISOString().slice(0, 10);
+  for (const value of [
+    property.ModificationTimestamp,
+    property.modificationTimestamp,
+    property.OriginalEntryTimestamp,
+    property.ListingContractDate,
+    property.createdAt,
+    property.updatedAt,
+  ]) {
+    if (!value) continue;
+    const date = new Date(value);
+    if (Number.isFinite(date.getTime())) return date.toISOString();
+  }
+  return null;
 }
 
 const SITE_SEED = "searchhomes-site-viewers";
@@ -100,5 +95,6 @@ const SITE_BASE = 900_000;
 /** Site-wide Hero pill — grows daily, never shrinks. */
 export function getSiteViewerCount() {
   const grown = getFakeViewCount(SITE_SEED, SITE_EPOCH);
-  return SITE_BASE + (grown || 0);
+  const partial = partialDayViews(SITE_SEED, (Date.now() - SITE_EPOCH) % MS_PER_DAY);
+  return SITE_BASE + (grown || 0) + partial;
 }

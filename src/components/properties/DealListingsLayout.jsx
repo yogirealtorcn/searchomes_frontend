@@ -120,11 +120,6 @@ const DealListingsLayout = ({
                       }
                     : undefined
                 }
-                timestamp={
-                  property.ModificationTimestamp ||
-                  property.createdAt ||
-                  property.updatedAt
-                }
               />
             );
           })}

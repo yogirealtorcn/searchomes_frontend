@@ -7,6 +7,7 @@ import GatedAddress from "../../gated/GatedAddress";
 import GatedPrice from "../../gated/GatedPrice";
 import ClassificationBadge from "../../classification/ClassificationBadge";
 import { listingBathrooms, listingBedrooms } from "../../../utils/listingCounts";
+import { getListingTimestamp } from "../../../utils/fakeViewCount";
 import PropertyImage from "./PropertyImage";
 
 const listingFacts = (property, { showArea = true } = {}) => {
@@ -35,7 +36,6 @@ const PropertyCard = forwardRef(function PropertyCard(
     onClick,
     badge,
     typeLabel,
-    timestamp,
     showTime = true,
     showCounty = true,
     showArea = true,
@@ -50,7 +50,7 @@ const PropertyCard = forwardRef(function PropertyCard(
   const facts = listingFacts(property, { showArea });
   const category = badge?.category;
   const categoryLabel = badge?.label;
-  const time = timestamp ?? property.ModificationTimestamp;
+  const time = getListingTimestamp(property);
   const type = typeLabel && typeLabel !== "N/A" ? typeLabel : "";
 
   return (
@@ -119,7 +119,7 @@ const PropertyCard = forwardRef(function PropertyCard(
           />
           {priceExtra}
         </div>
-        <PropertyViewCount property={property} className="mt-0.5" />
+        <PropertyViewCount property={property} listedAt={time} className="mt-0.5" />
         {facts.length ? (
           <p className="text-sm leading-5 text-gray-700">{facts.join(" • ")}</p>
         ) : null}
@@ -142,7 +142,6 @@ PropertyCard.propTypes = {
   onClick: PropTypes.func,
   badge: PropTypes.shape({ category: PropTypes.string, label: PropTypes.string }),
   typeLabel: PropTypes.string,
-  timestamp: PropTypes.string,
   showTime: PropTypes.bool,
   showCounty: PropTypes.bool,
   showArea: PropTypes.bool,

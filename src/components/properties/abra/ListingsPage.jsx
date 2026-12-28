@@ -393,6 +393,7 @@ const ListingPage = () => {
 
       <ListingToolbar onOpenFilters={() => setShowFilters(true)} filtersOpen={showFilters}>
         <SearchResultsHeader
+          showSearchActivity
           count={loadError ? null : totalHomesForSale}
           loading={loading && totalHomesForSale == null}
           showLabel

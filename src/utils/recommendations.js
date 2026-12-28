@@ -46,6 +46,47 @@ function typeFamily(type) {
 
 const isResidential = (item) => /^residential/i.test(String(item?.PropertyType || ""));
 
+const normalize = (value) => String(value ?? "").trim().toLowerCase();
+const isCommercial = (item) => /office|commercial/i.test(item.propertyType);
+const isRental = (item) => /rent|lease/i.test(item.availability);
+
+// Use the MLS ranking fields for the locally supplied off-market inventory.
+const offMarketFields = (item) => ({
+  CityRegion: normalize(item.area),
+  PropertySubType: normalize(item.propertyType),
+});
+
+export function offMarketRecommendations(property, listings) {
+  const city = normalize(property.city);
+  const subject = offMarketFields(property);
+  const { CityRegion: area, PropertySubType: type } = subject;
+  if (!area && !city) return [];
+
+  const regions = new Set(area ? regionGroup(area, city).map(normalize) : []);
+  const seen = new Set([property.id]);
+  const matches = [];
+  for (const item of listings) {
+    if (!item?.id || seen.has(item.id) || item.published === false) continue;
+    if (city && normalize(item.city) !== city) continue;
+    if (/\b(sold|terminated|expired|cancelled|canceled|withdrawn|leased|rented|unavailable|not available)\b/i.test(item.availability)) continue;
+    if (isRental(item) !== isRental(property) || isCommercial(item) !== isCommercial(property)) continue;
+
+    const candidate = offMarketFields(item);
+    const inArea = regions.has(candidate.CityRegion);
+    const sameType = type && candidate.PropertySubType === type;
+    // Outside the neighbourhood, MLS only expands to the exact type in the same city.
+    if (!inArea && !(city && sameType)) continue;
+    if (!sameType && (typeFamily(type) === "land" || typeFamily(candidate.PropertySubType) === "land")) continue;
+
+    seen.add(item.id);
+    matches.push({ item, inArea, rank: score(subject, candidate) });
+  }
+  return matches
+    .sort((a, b) => Number(b.inArea) - Number(a.inArea) || b.rank - a.rank)
+    .slice(0, RECOMMENDATION_LIMIT)
+    .map(({ item }) => item);
+}
+
 function score(item, candidate) {
   const type = typeOf(item);
   const other = typeOf(candidate);

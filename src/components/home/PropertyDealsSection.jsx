@@ -88,7 +88,6 @@ export const DealPropertyCard = ({ property, onClick }) => (
         ? { category: property.classificationCategory, label: property.classificationLabel }
         : undefined
     }
-    timestamp={property.ModificationTimestamp || property.createdAt || property.updatedAt}
   />
 );
 

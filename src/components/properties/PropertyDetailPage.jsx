@@ -1,11 +1,7 @@
 import { listingKeyFromSlug, propertyPath } from "../../utils/propertyUrl";
-import {
-  baseRegion,
-  findRecommendations,
-  recommendationSummary,
-} from "../../utils/recommendations";
+import { findRecommendations } from "../../utils/recommendations";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { FaArrowLeft, FaChevronLeft, FaChevronRight, FaTimes } from "react-icons/fa";
 import {
   Bath,
@@ -31,10 +27,9 @@ import GatedAddress from "../gated/GatedAddress";
 import PropertyViewCount from "../SmallComponent/PropertyViewCount";
 import MortgageCalculator from "./abra/MortgageCalculator";
 import InterestedButton from "./InterestedButton";
-import SharedPropertyCard from "./abra/PropertyCard";
+import SimilarHomes from "./SimilarHomes";
 import PropertyImage from "./abra/PropertyImage";
 import { useDialog } from "../../hooks/useDialog";
-import { trackPropertyClick, trackSearch } from "../../utils/trackEvent";
 import { listingBathrooms, listingBedrooms } from "../../utils/listingCounts";
 
 const escapeOData = (value) =>
@@ -126,18 +121,6 @@ const buildPriceChangeRows = (property, history) => {
     (a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime()
   );
 };
-
-const PropertyCard = ({ property, imageUrl, onClick }) => (
-  <SharedPropertyCard
-    property={property}
-    imageUrl={imageUrl}
-    imageLoading={imageUrl === undefined}
-    onClick={onClick}
-    typeLabel={property.PropertySubType || property.BoardPropertyType}
-    showTime={false}
-    showArea={false}
-  />
-);
 
 const compact = (value) => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -564,11 +547,6 @@ const PropertyDetailPage = () => {
     );
   }, [property, listingKey]);
 
-  const recommendationTitle = useMemo(
-    () => (property ? recommendationSummary(property, recommendations) : "Similar homes"),
-    [property, recommendations]
-  );
-
   const sortedHistory = useMemo(
     () =>
       [...listingHistory].sort(
@@ -979,56 +957,7 @@ const PropertyDetailPage = () => {
         />
       ) : null}
 
-      <section className="mt-12 border-t border-gray-100 pt-8">
-        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 mb-4">
-          <div className="min-w-0">
-            <h2 className="text-xl sm:text-2xl font-semibold text-gray-900">
-              Similar homes
-            </h2>
-            <p className="text-sm text-gray-500 mt-1">{recommendationTitle}</p>
-          </div>
-          {(property.CityRegion || property.City) && (
-            <Link
-              to={`/show/all?location=${encodeURIComponent(
-                property.CityRegion
-                  ? baseRegion(property.CityRegion, property.City)
-                  : property.City
-              )}`}
-              onClick={() =>
-                trackSearch(
-                  property.CityRegion
-                    ? baseRegion(property.CityRegion, property.City)
-                    : property.City,
-                  { source: "view_area" }
-                )
-              }
-              className="inline-flex min-h-11 items-center text-sm font-medium text-[#397DCD] hover:underline whitespace-nowrap"
-            >
-              View area
-            </Link>
-          )}
-        </div>
-
-        {recommendations.length === 0 ? (
-          <p className="text-sm text-gray-500">
-            No similar listings found in this area right now.
-          </p>
-        ) : (
-          <div className="listing-grid-related">
-            {recommendations.map((rec) => (
-              <PropertyCard
-                key={rec.ListingKey}
-                property={rec}
-                imageUrl={recImages[rec.ListingKey]}
-                onClick={() => {
-                  trackPropertyClick(rec, { source: "recommendation" });
-                  navigate(propertyPath(rec));
-                }}
-              />
-            ))}
-          </div>
-        )}
-      </section>
+      <SimilarHomes property={property} recommendations={recommendations} images={recImages} />
 
       {showAllPhotos && images.length > 0 && (
         <div

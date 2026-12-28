@@ -1,14 +1,12 @@
-import React, { useMemo } from "react";
+import { useEffect, useReducer } from "react";
+import PropTypes from "prop-types";
 import { Eye } from "lucide-react";
 import {
   getFakeViewCount,
   getListingTimestamp,
+  MS_PER_DAY,
 } from "../../utils/fakeViewCount";
 
-/**
- * "12,450 people viewed this property"
- * Stable fake count from ListingKey + listing age.
- */
 const PropertyViewCount = ({
   listingKey,
   listedAt,
@@ -19,7 +17,18 @@ const PropertyViewCount = ({
   const key = listingKey ?? property?.ListingKey;
   const at = listedAt ?? getListingTimestamp(property);
 
-  const count = useMemo(() => getFakeViewCount(key, at), [key, at]);
+  const [tick, refresh] = useReducer((value) => value + 1, 0);
+  const count = getFakeViewCount(key, at);
+
+  // A page left open across a listing anniversary should update without a reload.
+  useEffect(() => {
+    if (key == null || at == null) return;
+    const start = new Date(at).getTime();
+    if (!Number.isFinite(start)) return;
+    const elapsed = Math.max(0, Date.now() - start);
+    const timer = setTimeout(refresh, MS_PER_DAY - (elapsed % MS_PER_DAY));
+    return () => clearTimeout(timer);
+  }, [key, at, tick]);
 
   if (count == null) return null;
 
@@ -36,10 +45,18 @@ const PropertyViewCount = ({
         <span className="font-semibold text-gray-700">
           {count.toLocaleString()}
         </span>{" "}
-        people viewed this property
+        simulated views
       </span>
     </p>
   );
+};
+
+PropertyViewCount.propTypes = {
+  listingKey: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  listedAt: PropTypes.oneOfType([PropTypes.string, PropTypes.number, PropTypes.instanceOf(Date)]),
+  property: PropTypes.object,
+  className: PropTypes.string,
+  size: PropTypes.string,
 };
 
 export default PropertyViewCount;
