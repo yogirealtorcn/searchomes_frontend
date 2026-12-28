@@ -1,13 +1,19 @@
+import { propertyPath } from "../../utils/propertyUrl";
 import React, { useState, useEffect, useMemo } from "react";
 import { Map, Marker, Popup } from "@vis.gl/react-maplibre";
 import "maplibre-gl/dist/maplibre-gl.css";
 import Supercluster from "supercluster";
 import { useMapFilter } from "../../context/MapFilterContext";
 import { API_BASE_URL } from "../../config";
+import { authFetch } from "../../utils/authFetch";
+import GatedPrice from "../gated/GatedPrice";
+import GatedAddress from "../gated/GatedAddress";
+import { useAuth } from "../../context/AuthContext";
 
 const MAP_STYLE = "https://demotiles.maplibre.org/style.json";
 
 const MapSec = () => {
+  const { hasAccess } = useAuth();
   const {
     salesLeaseFilter,
     propertyType,
@@ -31,12 +37,10 @@ const MapSec = () => {
   useEffect(() => {
     const fetchProperties = async () => {
       try {
-        const token = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ2ZW5kb3IvdHJyZWIvODE0OSIsImF1ZCI6IkFtcFVzZXJzUHJkIiwicm9sZXMiOlsiQW1wVmVuZG9yIl0sImlzcyI6InByb2QuYW1wcmUuY2EiLCJleHAiOjI1MzQwMjMwMDc5OSwiaWF0IjoxNzQyNDg3MjI0LCJzdWJqZWN0VHlwZSI6InZlbmRvciIsInN1YmplY3RLZXkiOiI4MTQ5IiwianRpIjoiN2JmNTIzYzY5ZmEzYjliZiIsImN1c3RvbWVyTmFtZSI6InRycmViIn0.pdTKWIHU6PtOu6Qq1NHKJvgSU-yUEVrbqXSNmFG68RE"; // Replace with your actual token
-        const response = await fetch(`${API_BASE_URL}/api/proxy/Property?$top=100`, {
+        const response = await authFetch(`${API_BASE_URL}/api/proxy/Property?$top=100`, {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
           },
         });
 
@@ -52,7 +56,7 @@ const MapSec = () => {
     };
 
     fetchProperties();
-  }, []);
+  }, [hasAccess]);
 
   // 🔹 Filter properties based on user selections
   const filteredProperties = useMemo(() => {
@@ -85,17 +89,29 @@ const MapSec = () => {
         }
       }
 
+      const priceOk =
+        !hasAccess ||
+        property.ListPrice == null ||
+        (property.ListPrice >= minPrice && property.ListPrice <= maxPrice);
+
       return (
         property.TransactionType.trim().toLowerCase() ===
           salesLeaseFilter.trim().toLowerCase() &&
         (propertyType.length === 0 ||
           propertyType.includes(property.PropertyType.trim())) &&
-        property.ListPrice >= minPrice &&
-        property.ListPrice <= maxPrice &&
-        isWithinDateRange
+        isWithinDateRange &&
+        priceOk
       );
     });
-  }, [properties, salesLeaseFilter, propertyType, minPrice, maxPrice, listingDateFilter]);
+  }, [
+    properties,
+    salesLeaseFilter,
+    propertyType,
+    minPrice,
+    maxPrice,
+    listingDateFilter,
+    hasAccess,
+  ]);
 
   // 🔹 Create Supercluster instance
   useEffect(() => {
@@ -164,7 +180,7 @@ const MapSec = () => {
             {isCluster ? (
               // 🔴 Cluster Marker
               <div
-                className="w-10 h-10 bg-orange-500 text-white flex justify-center items-center rounded-full shadow-md cursor-pointer"
+                className="w-10 h-10 bg-[#397DCD] text-white flex justify-center items-center rounded-full shadow-md cursor-pointer"
                 onClick={() => {
                   const zoom = Math.min(
                     supercluster.getClusterExpansionZoom(cluster.id),
@@ -186,9 +202,22 @@ const MapSec = () => {
                 className={`px-2 py-1 rounded-lg text-white font-bold shadow-md ${
                   PropertyType === "Detached" ? "bg-green-600" : "bg-blue-600"
                 }`}
-                onClick={() => setSelectedProperty(cluster.properties)}
+                onClick={() => {
+                  if (!hasAccess) return;
+                  const key = cluster.properties?.ListingKey;
+                  if (key) {
+                    window.location.href = propertyPath({
+                        ...cluster.properties,
+                        ListingKey: key,
+                      });
+                    return;
+                  }
+                  setSelectedProperty(cluster.properties);
+                }}
               >
-                ${(ListPrice / 1000000).toFixed(1)}M
+                {hasAccess && ListPrice
+                  ? `$${(ListPrice / 1000000).toFixed(1)}M`
+                  : "••••"}
               </div>
             )}
           </Marker>
@@ -204,8 +233,15 @@ const MapSec = () => {
           anchor="bottom"
         >
           <div className="p-2">
-            <h3 className="font-bold">{selectedProperty.UnparsedAddress}</h3>
-            <p>Price: ${selectedProperty.ListPrice.toLocaleString()}</p>
+            <GatedAddress
+              address={selectedProperty.UnparsedAddress}
+              publicAddress={selectedProperty.publicAddress}
+              className="font-bold"
+            />
+            <GatedPrice
+              price={selectedProperty.ListPrice}
+              className="text-base font-semibold"
+            />
             <p>Type: {selectedProperty.PropertyType}</p>
             <p>Status: {selectedProperty.ContractStatus}</p>
           </div>

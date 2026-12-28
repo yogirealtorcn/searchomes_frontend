@@ -1,3 +1,4 @@
+import { useState } from "react";
 import BlogHeader from "./BlogHeader";
 import BlogCard from "./BlogCard";
 
@@ -29,15 +30,26 @@ const blogData = [
 ];
 
 const BlogSection = () => {
+  const [category, setCategory] = useState("");
+  const visible = category ? blogData.filter((blog) => blog.category === category) : blogData;
   return (
-    <section className="mt-28  py-12">
-      <div className="container mx-auto px-4">
-        <BlogHeader />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mt-8">
-          {blogData.map((blog, index) => (
-            <BlogCard key={index} {...blog} />
-          ))}
-        </div>
+    <section className="py-6 sm:mt-28 sm:py-12">
+      <div className="container mx-auto px-4 sm:px-6">
+        <BlogHeader selected={category} onSelect={setCategory} />
+        {visible.length === 0 ? (
+          <div role="status" className="mx-auto mt-6 max-w-md rounded-xl border border-[#e4e9ef] bg-[#F7F8FA] p-6 text-center">
+            <p className="font-semibold text-[#142333]">No articles in {category} yet</p>
+            <button type="button" onClick={() => setCategory("")} className="site-button-secondary mt-4">
+              Show all articles
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mt-6 sm:mt-8">
+            {visible.map((blog) => (
+              <BlogCard key={blog.title} {...blog} />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

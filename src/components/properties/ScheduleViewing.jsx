@@ -1,11 +1,11 @@
 import React, { useState, useMemo } from 'react';
-import { Calendar, Clock, Loader, X } from 'lucide-react';
+import { Calendar, Clock, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import axios from 'axios';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { Backendurl } from '../../App';
 
-const ScheduleViewing = ({ propertyId, propertyTitle, onClose }) => {
+const ScheduleViewing = ({ propertyTitle, onClose }) => {
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     date: '',
     time: '',
@@ -70,41 +70,13 @@ const ScheduleViewing = ({ propertyId, propertyTitle, onClose }) => {
     setFormData(prev => ({ ...prev, time: selectedTime }));
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
-    try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-        toast.error('Please login to schedule a viewing');
-        return;
-      }
-    
-      setLoading(true);
-      const response = await axios.post(
-        `${Backendurl}/api/appointments/schedule`, 
-        {
-          propertyId,
-          ...formData
-        }, 
-        {
-          headers: {
-            'Authorization': `Bearer ${token}`,  // Make sure token is included
-            'Content-Type': 'application/json'
-          }
-        }
-      );
-  
-      if (response.data.success) {
-        toast.success('Viewing scheduled successfully!');
-        onClose();
-      }
-    } catch (error) {
-      console.error('Scheduling error:', error);
-      const errorMessage = error.response?.data?.message || 'Error scheduling viewing';
-      toast.error(errorMessage);
-    } finally {
-      setLoading(false);
-    }
+    setLoading(true);
+    toast.info('Please use the Contact page to schedule a viewing.');
+    onClose();
+    navigate('/contact');
+    setLoading(false);
   };
 
   return (
@@ -207,14 +179,7 @@ const ScheduleViewing = ({ propertyId, propertyTitle, onClose }) => {
                 className="flex-1 bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 
                   transition-colors flex items-center justify-center gap-2 disabled:bg-blue-400"
               >
-                {loading ? (
-                  <>
-                    <Loader className="w-4 h-4 animate-spin" />
-                    Scheduling...
-                  </>
-                ) : (
-                  'Schedule Viewing'
-                )}
+                Contact to Schedule
               </button>
               <button
                 type="button"

@@ -3,6 +3,123 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  :root {
+    --site-gutter: 16px;
+    --site-navy: #142333;
+    --site-blue: #2864a5;
+    --site-muted: #697586;
+    --site-border: #e4e9ef;
+  }
+  @media (min-width: 640px) {
+    :root { --site-gutter: 24px; }
+  }
+  @media (min-width: 1024px) {
+    :root { --site-gutter: 32px; }
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--site-blue);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .site-shell {
+    min-width: 0;
+  }
+  .site-container {
+    width: 100%;
+    max-width: calc(1200px + 2 * var(--site-gutter));
+    min-width: 0;
+    margin-inline: auto;
+    padding-inline: var(--site-gutter);
+  }
+  .site-section {
+    padding-block: 48px;
+  }
+  .site-prose {
+    max-width: 65ch;
+    font-size: 1rem;
+    line-height: 1.6;
+    overflow-wrap: break-word;
+  }
+  .site-heading {
+    color: var(--site-navy);
+    font-size: clamp(1.5rem, 1.2rem + 1.6vw, 2.25rem);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .site-button,
+  .site-button-secondary {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-size: 1rem;
+    font-weight: 600;
+    text-align: center;
+    transition: background-color 150ms;
+  }
+  .site-button {
+    background: #397dcd;
+    color: #fff;
+  }
+  .site-button:hover { background: #24558f; }
+  .site-button-secondary {
+    border: 1px solid #d7dee6;
+    background: #fff;
+    color: var(--site-navy);
+  }
+  .site-button-secondary:hover { background: #f8fafc; }
+  .site-input {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    background: #fff;
+    padding: 8px 12px;
+    color: var(--site-navy);
+    font-size: 1rem;
+  }
+  .site-icon-button {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+  }
+}
+
+@media (max-width: 767px) {
+  :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+    font-size: max(16px, 1rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .loading-seekbar { animation: none; width: 100%; }
+  .animate-pulse { animation: none; }
+}
+
 /* Add to your global CSS or relevant component */
 
 
@@ -36,7 +153,7 @@
   left: 0;
   right: 0;
   height: 3px;
-  background-color: #FFBB9B;
+  background-color: #87BCFF;
   z-index: 9999;
   animation: progress 1.5s ease-in-out infinite;
 }
@@ -44,4 +161,558 @@
 .slider-container {
   touch-action: none;
   user-select: none;
+}
+/* Keep landing sections and footer on the same grid. Header stays the site default. */
+.estate-page :is(.estate-container, .site-footer-inner) {
+  @apply mx-auto w-full min-w-0 max-w-none px-4 md:px-6 lg:px-[3vw];
+}
+
+.estate-page .site-footer {
+  @apply min-h-0 pt-12 pb-6;
+}
+.estate-page .footer-columns {
+  @apply grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-[1.3fr_1fr_1fr_1.5fr] lg:gap-x-6;
+}
+.estate-page .footer-columns > div {
+  @apply min-w-0;
+}
+.estate-page :is(.footer-brand, .footer-newsletter) {
+  @apply col-span-full px-0 lg:col-span-1;
+}
+.estate-page .footer-columns :is(a, button) {
+  @apply min-h-11 min-w-11 items-center;
+}
+.estate-page .footer-columns ul.footer-links {
+  @apply mt-3 space-y-0;
+}
+.estate-page .footer-columns ul.footer-links :is(a, button) {
+  @apply w-full justify-start text-left px-0;
+}
+.estate-page .footer-newsletter :is(input, button) {
+  @apply w-full min-w-0 py-3;
+}
+.estate-page .site-footer hr {
+  @apply mt-8 mb-4;
+}
+
+/* Crop the transparent padding around the partner logo. */
+.footer-logo {
+  position: relative;
+  width: 112px;
+  aspect-ratio: 928 / 625;
+  overflow: hidden;
+}
+.footer-logo img {
+  position: absolute;
+  width: 168.43%;
+  max-width: none;
+  height: auto;
+  left: -37.82%;
+  top: -62.4%;
+}
+@media (max-width: 1023px) {
+  .footer-logo { width: 104px; }
+}
+
+.estate-heading {
+  @apply text-balance text-[clamp(1.5rem,5vw,5rem)] font-bold leading-tight tracking-tight;
+}
+.estate-copy {
+  @apply mx-auto mt-4 text-balance max-w-[76ch] text-[clamp(1rem,2vw,2rem)] leading-snug text-slate-600;
+}
+.estate-listings {
+  @apply grid w-full min-w-0 snap-x snap-mandatory grid-flow-col auto-cols-[min(84vw,88%)] gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2 sm:auto-cols-[46%] lg:grid-flow-row lg:grid-cols-4 xl:grid-cols-5 lg:gap-2 lg:overflow-visible;
+}
+.estate-listings > div {
+  @apply min-w-0 snap-start;
+}
+
+.estate-page .footer-newsletter button {
+  @apply lg:w-auto;
+}
+
+/* Use the same 24px gutters and 8px gaps as the Sale and Lease results. */
+@media (min-width: 1024px) {
+  .estate-page .estate-container:has(> .estate-listings) {
+    padding-inline: 1.5rem;
+  }
+}
+.estate-listings:has(> div:only-child) {
+  @apply justify-center lg:grid-cols-[calc((100%_-_1.5rem)/4)] xl:grid-cols-[calc((100%_-_2rem)/5)];
+}
+
+/* Landing statistics strip */
+.listing-stats {
+  background: #fff;
+  padding: 28px 16px;
+}
+.listing-stats-strip {
+  display: grid;
+  grid-template-columns: repeat(var(--stat-columns, 3), minmax(0, 1fr));
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.listing-stat {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 4px 16px;
+}
+.listing-stat + .listing-stat::before {
+  content: "";
+  position: absolute;
+  top: 18%;
+  bottom: 18%;
+  left: 0;
+  width: 1px;
+  background: #e4e9ef;
+}
+.listing-stat-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  color: #2864a5;
+}
+.listing-stat-icon svg {
+  width: 38px;
+  height: 38px;
+}
+.listing-stat-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column-reverse;
+}
+.listing-stat-value {
+  margin: 0;
+  color: #142333;
+  font-size: 34px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.listing-stat-label {
+  margin: 2px 0 0;
+  color: #697586;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.listing-stat-skeleton {
+  display: inline-block;
+  width: 2.25rem;
+  height: 1.6rem;
+  border-radius: 4px;
+  background: #e8eef4;
+  vertical-align: middle;
+}
+@media (max-width: 767px) {
+  .listing-stats {
+    padding: 24px 12px;
+  }
+  .listing-stat {
+    flex-direction: column;
+    gap: 6px;
+    padding: 0 6px;
+    text-align: center;
+  }
+  .listing-stat-icon svg {
+    width: 26px;
+    height: 26px;
+  }
+  .listing-stat-value {
+    font-size: 22px;
+  }
+  .listing-stat-label {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .listing-stat-value {
+    transition: none;
+  }
+}
+.estate-featured-header {
+  @apply mb-4 grid items-center justify-items-center gap-1 md:mb-8 md:grid-cols-[1fr_auto_1fr];
+}
+.estate-featured-header h2 {
+  @apply md:col-start-2;
+}
+.estate-featured-header a {
+  @apply gap-2 md:justify-self-end xl:text-lg;
+}
+/* Two address lines below the 224px desktop image. Allow longer text to grow. */
+.deal-property-details {
+  @apply md:min-h-[8.5rem] break-words;
+}
+.estate-listings .deal-property-card {
+  @apply flex h-full flex-col break-words;
+}
+.estate-listings .deal-property-photo {
+  @apply h-60 shrink-0 sm:h-56 md:h-60 lg:h-56;
+}
+.estate-listings .deal-property-details {
+  @apply flex-1;
+}
+@media (max-width: 1023px) {
+  .estate-listings .deal-property-details {
+    @apply min-h-36 space-y-3;
+  }
+  .estate-listings .deal-property-details:has(button) {
+    @apply min-h-[13.3125rem] min-[360px]:min-h-[11.3125rem] sm:min-h-[13rem] md:min-h-[14.9375rem];
+  }
+}
+.estate-listings button {
+  @apply min-h-11;
+}
+
+.deal-listing-track {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  padding: 10px 4px 12px;
+  scroll-padding-inline: 4px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.deal-listing-track::-webkit-scrollbar {
+  display: none;
+}
+.deal-listing-slide {
+  display: flex;
+  flex: 0 0 min(84vw, 88%);
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.deal-listing-slide .deal-listing-card {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+}
+@media (max-width: 639px) {
+  .deal-listing-track {
+    gap: 12px;
+    margin-inline: -4px;
+    padding: 4px 4px 8px;
+  }
+  .deal-listing-slide {
+    flex-basis: 100%;
+  }
+}
+@media (min-width: 768px) {
+  .deal-listing-track {
+    gap: 20px;
+  }
+  .deal-listing-slide {
+    flex-basis: calc((100% - 20px) / 2);
+  }
+}
+@media (min-width: 1024px) {
+  .deal-listing-track {
+    gap: 22px;
+  }
+  .deal-listing-slide {
+    flex-basis: calc((100% - 44px) / 3);
+  }
+}
+@media (min-width: 1280px) {
+  .deal-listing-track {
+    gap: 24px;
+  }
+  .deal-listing-slide {
+    flex-basis: calc((100% - 72px) / 4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .deal-listing-track {
+    scroll-behavior: auto;
+  }
+}
+
+/* Shared listing results */
+.listing-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.listing-photo {
+  aspect-ratio: 4 / 3;
+}
+.listing-price {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  overflow-wrap: anywhere;
+}
+.listing-badge {
+  display: inline-block;
+  max-width: 100%;
+  border-radius: 9999px;
+  background: #111827;
+  padding: 2px 8px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+.listing-card:focus-visible {
+  outline: 2px solid #2864a5;
+  outline-offset: 2px;
+}
+@media (min-width: 390px) {
+  .listing-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .listing-photo {
+    aspect-ratio: auto;
+    height: 11rem;
+  }
+  .listing-price {
+    font-size: 1.0625rem;
+    line-height: 1.5rem;
+  }
+}
+@media (min-width: 640px) {
+  .listing-grid { gap: 8px; }
+  .listing-photo { height: 13rem; }
+  .listing-price { font-size: 1.25rem; line-height: 1.75rem; }
+}
+@media (min-width: 768px) {
+  .listing-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .listing-photo { height: 14rem; }
+}
+@media (min-width: 1024px) {
+  .listing-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 1280px) {
+  .listing-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+.listing-grid-related {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+@media (min-width: 390px) {
+  .listing-grid-related { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
+@media (min-width: 640px) {
+  .listing-grid-related { gap: 16px; }
+}
+@media (min-width: 768px) {
+  .listing-grid-related { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .listing-grid-related { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.estate-listings .listing-photo {
+  aspect-ratio: auto;
+}
+
+.listing-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 8px 0 12px;
+}
+.listing-toolbar > h2 {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
+.listing-search input:focus-visible { outline: none; }
+@media (max-width: 767px) {
+  .listing-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    margin: 0 -16px 12px;
+    padding: 8px 16px;
+    background: #fff;
+    border-bottom: 1px solid #eef1f4;
+  }
+}
+@media (min-width: 640px) and (max-width: 767px) {
+  .listing-toolbar { margin-inline: -24px; padding-inline: 24px; }
+}
+@media (min-width: 768px) {
+  .listing-toolbar { margin-top: 16px; }
+}
+.listing-toolbar-plain {
+  position: static;
+  margin-inline: 0;
+  padding-inline: 0;
+  border-bottom: 0;
+}
+
+.filter-sheet-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 14px 12px;
+}
+.filter-sheet-body > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+}
+.filter-sheet-body > .filter-half { grid-column: span 1; }
+.filter-sheet-body > div > label,
+.filter-sheet-body legend {
+  margin-bottom: 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  color: #142333;
+}
+.filter-sheet-body select,
+.filter-sheet-body input {
+  width: 100%;
+  min-height: 44px;
+  min-width: 0;
+  border: 1px solid #d7dee6;
+  border-radius: 10px;
+  background-color: #fff;
+  padding: 8px 12px;
+  font-size: 16px;
+  color: #142333;
+}
+.filter-sheet-body select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23697586' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
+.filter-sheet-body :is(select, input):focus {
+  border-color: #397dcd;
+  box-shadow: 0 0 0 3px rgba(135, 188, 255, 0.35);
+  outline: none;
+}
+.filter-sheet-body > fieldset {
+  padding-top: 14px;
+  border-top: 1px solid #eef1f4;
+}
+.filter-sheet-body legend { float: left; width: 100%; }
+.filter-sheet-body legend + * { clear: both; }
+
+/* Map search */
+.map-canvas {
+  height: max(320px, calc(100dvh - 9rem));
+}
+@media (min-width: 768px) {
+  .map-shell { margin-top: -20px; }
+  .map-canvas { height: 700px; }
+}
+@media (max-width: 767px) {
+  .map-filter-panel button { min-height: 44px; min-width: 44px; justify-content: center; }
+  .map-filter-panel :is(input, select) { min-height: 44px; }
+}
+
+.legal-page {
+  width: 100%;
+  max-width: calc(70ch + 2 * var(--site-gutter));
+  margin-inline: auto;
+  padding: 24px var(--site-gutter) 48px;
+  font-family: Inter, sans-serif;
+  font-size: 1rem;
+  line-height: 1.65;
+  color: #374151;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 768px) {
+  .legal-page { padding-block: 40px 64px; font-size: 1.0625rem; }
+}
+.legal-page h1 {
+  margin-bottom: 20px;
+  font-size: clamp(1.75rem, 6vw, 2.25rem);
+  font-weight: 700;
+  line-height: 1.2;
+  color: #142333;
+}
+.legal-page h2 {
+  margin: 24px 0 12px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #142333;
+}
+.legal-page h1 + h2 { margin-top: 0; }
+.legal-page p { margin-bottom: 16px; }
+.legal-page ul, .legal-page ol {
+  margin: 0 0 16px;
+  padding-left: 1.25rem;
+  list-style-position: outside;
+}
+.legal-page ul { list-style-type: disc; }
+.legal-page ol { list-style-type: decimal; }
+.legal-page li { margin-bottom: 10px; padding-left: 0.25rem; }
+.legal-page .legal-meta { margin-top: 24px; }
+.legal-home {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 8px 24px;
+  border-radius: 8px;
+  background: #87BCFF;
+  color: #142333;
+  font-weight: 600;
+}
+
+@media (max-width: 767px) {
+  .admin-table, .admin-table tbody, .admin-table tr, .admin-table td { display: block; width: 100%; }
+  .admin-table thead {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  .admin-table tr { padding: 12px; }
+  .admin-table tbody tr:first-child { border-top: 0; }
+  .admin-table td { padding: 4px 0; overflow-wrap: anywhere; }
+  .admin-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #697586;
+  }
+  .admin-table .admin-actions { padding-top: 10px; }
+}
+
+.mortgage-embedded label {
+  font-weight: 500;
+  color: #142333;
+}
+.mortgage-embedded :is(input, select) {
+  border-color: #d7dee6;
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+.mortgage-embedded input[aria-invalid="true"] {
+  border-color: #ef4444;
+}
+.mortgage-embedded :is(input, select):focus {
+  border-color: #397dcd;
+  box-shadow: 0 0 0 3px rgba(135, 188, 255, 0.35);
+  outline: none;
+}
+.mortgage-embedded select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23697586' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
 }

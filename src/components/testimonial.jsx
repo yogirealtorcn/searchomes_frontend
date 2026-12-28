@@ -1,14 +1,11 @@
 import React from "react";
 import { Star } from "lucide-react";
 import { testimonials } from "../assets/testimonialdata";
-import { Swiper, SwiperSlide } from "swiper/react";
-import "swiper/css";
-import "swiper/css/pagination";
-import { Pagination } from "swiper/modules";
+import MobileCarousel from "./SmallComponent/MobileCarousel";
 
 const TestimonialCard = ({ testimonial }) => {
   return (
-    <div className="bg-gray-50 p-4 sm:p-6 rounded-xl border shadow-sm hover:shadow-md transition-all h-full">
+    <div className="bg-white lg:bg-gray-50 p-4 sm:p-6 rounded-xl border shadow-sm hover:shadow-md transition-all h-full">
       <div className="flex items-center mb-3 sm:mb-4">
         <img
           src={testimonial.image}
@@ -17,7 +14,7 @@ const TestimonialCard = ({ testimonial }) => {
         />
         <div>
           <h3 className="text-sm sm:text-base font-semibold text-gray-900">{testimonial.name}</h3>
-          <p className="text-xs sm:text-sm text-gray-600">{testimonial.location}</p>
+          <p className="text-sm text-gray-600">{testimonial.location}</p>
         </div>
       </div>
       <div className="flex mb-3 sm:mb-4">
@@ -28,7 +25,7 @@ const TestimonialCard = ({ testimonial }) => {
           />
         ))}
       </div>
-      <p className="text-sm sm:text-base text-gray-600 italic">{testimonial.text}</p>
+      <p className="text-base leading-relaxed text-gray-600 italic">{testimonial.text}</p>
     </div>
   );
 };
@@ -37,27 +34,22 @@ const Testimonials = () => {
   return (
     <section className="py-12 sm:py-20 bg-gray-100">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-10 sm:mb-16">
-          <h2 className="text-lg sm:text-4xl font-bold text-gray-900 mb-2 sm:mb-4">
+        <div className="text-center mb-6 sm:mb-16">
+          <h2 className="text-2xl sm:text-4xl font-bold text-[#142333] sm:text-gray-900 mb-2 sm:mb-4">
             What Our Clients Say
           </h2>
-          <p className="text-sm sm:text-xl text-gray-600">Real stories from real homeowners</p>
+          <p className="text-base sm:text-xl text-gray-600">Sample testimonials</p>
         </div>
 
         {/* Mobile: Swiper */}
         <div className="block lg:hidden">
-          <Swiper
-            slidesPerView={1}
-            spaceBetween={20}
-            pagination={{ clickable: true }}
-            modules={[Pagination]}
-          >
-            {testimonials.map((testimonial) => (
-              <SwiperSlide key={testimonial.id}>
-                <TestimonialCard testimonial={testimonial} />
-              </SwiperSlide>
-            ))}
-          </Swiper>
+          <MobileCarousel
+            items={testimonials}
+            ariaLabel="Sample testimonials"
+            label="testimonial"
+            autoplay
+            renderItem={(testimonial) => <TestimonialCard testimonial={testimonial} />}
+          />
         </div>
 
         {/* Desktop: Grid layout */}

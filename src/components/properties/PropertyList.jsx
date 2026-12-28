@@ -1,18 +1,28 @@
+import { propertyPath } from "../../utils/propertyUrl";
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { FaBed, FaMapMarkerAlt, FaBuilding, FaGlobe, FaMapSigns, FaBriefcase, FaRulerCombined, FaRulerVertical, FaClipboardList, FaMapPin, FaTag, FaMoneyBillWave } from "react-icons/fa";
 import MortgageCalculator from "./abra/MortgageCalculator";
-import ContactForm from "../contact/contactForm";
+import InterestedButton from "./InterestedButton";
 import { API_BASE_URL } from "../../config";
+import { authFetch } from "../../utils/authFetch";
+import { useNavigate } from "react-router-dom";
+import GatedPrice from "../../components/gated/GatedPrice";
+import { useAuth } from "../../context/AuthContext";
+import { listingBathrooms, listingBedrooms } from "../../utils/listingCounts";
 
 // Memoized PropertyCard to prevent unnecessary re-renders
 const PropertyCard = React.memo(({ property, media, onClick }) => {
-  const beds = property.BedroomsTotal || (Math.random() > 0.5 ? 1 : 2);
+  const beds = listingBedrooms(property);
   const mediaUrl = media.length > 0 ? media[0].MediaURL : null;
 
   return (
     <div 
-      className="bg-white rounded-2xl shadow-md overflow-hidden mb-4 w-72 cursor-pointer hover:shadow-lg transition-shadow"
-      onClick={() => onClick(property)}
+      className="bg-white rounded-2xl shadow-md overflow-hidden mb-4 w-72 hover:shadow-lg transition-shadow cursor-pointer"
+      onClick={() => {
+        if (property?.ListingKey) {
+          onClick(property);
+        }
+      }}
     >
       {mediaUrl && (
         <img
@@ -26,9 +36,7 @@ const PropertyCard = React.memo(({ property, media, onClick }) => {
         <span className="inline-block bg-green-200 text-green-800 px-3 py-1 rounded-md text-sm mb-2">
           {property.ContractStatus || "Available"}
         </span>
-        <h3 className="text-lg font-bold text-orange-300">
-          {property.ListPrice ? `$${property.ListPrice.toLocaleString()}` : "Price on Request"}
-        </h3>
+        <GatedPrice price={property.ListPrice} property={property} className="text-lg font-bold text-[#397DCD]" />
         <p className="text-sm text-gray-700">{property.CrossStreet}, {property.CountyOrParish}</p>
         <p className="text-sm text-gray-500">{property.BoardPropertyType || "N/A"}</p>
 
@@ -45,6 +53,17 @@ const PropertyCard = React.memo(({ property, media, onClick }) => {
 });
 
 const PropertyList = () => {
+  const { hasAccess, openSignup } = useAuth();
+  const navigate = useNavigate();
+
+  const handlePropertyClick = (property) => {
+    if (!property?.ListingKey) return;
+    if (!hasAccess) {
+      openSignup(property);
+      return;
+    }
+    navigate(propertyPath(property));
+  };
   const [properties, setProperties] = useState([]);
   const [mediaData, setMediaData] = useState({});
   const [page, setPage] = useState(1);
@@ -53,27 +72,22 @@ const PropertyList = () => {
   const [selectedProperty, setSelectedProperty] = useState(null);
   const observer = useRef();
 
-  const token = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ2ZW5kb3IvdHJyZWIvODE0OSIsImF1ZCI6IkFtcFVzZXJzUHJkIiwicm9sZXMiOlsiQW1wVmVuZG9yIl0sImlzcyI6InByb2QuYW1wcmUuY2EiLCJleHAiOjI1MzQwMjMwMDc5OSwiaWF0IjoxNzQyNDg3MjI0LCJzdWJqZWN0VHlwZSI6InZlbmRvciIsInN1YmplY3RLZXkiOiI4MTQ5IiwianRpIjoiN2JmNTIzYzY5ZmEzYjliZiIsImN1c3RvbWVyTmFtZSI6InRycmViIn0.pdTKWIHU6PtOu6Qq1NHKJvgSU-yUEVrbqXSNmFG68RE";
-
-  // Fetch properties from both APIs and combine them
   const fetchProperties = useCallback(async (page) => {
     setLoading(true);
     try {
       // Fetch from first API
-      const response1 = await fetch(`${API_BASE_URL}/api/proxy/Property?$top=10&$skip=${(page - 1) * 10}`, {
+      const response1 = await authFetch(`${API_BASE_URL}/api/proxy/Property?$top=10&$skip=${(page - 1) * 10}`, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
         },
       });
 
       // Fetch from second API
-      const response2 = await fetch(`${API_BASE_URL}/api/proxy2/Property?$top=10&$skip=${(page - 1) * 10}`, {
+      const response2 = await authFetch(`${API_BASE_URL}/api/proxy2/Property?$top=10&$skip=${(page - 1) * 10}`, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
         },
       });
 
@@ -106,26 +120,24 @@ const PropertyList = () => {
         const mediaPromises = uniqueProperties.map(async (property) => {
           try {
             // Try first API for media
-            let mediaResponse = await fetch(
+            let mediaResponse = await authFetch(
               `${API_BASE_URL}/api/proxy/Media?$filter=ResourceRecordKey eq '${property.ListingKey}'`,
               {
                 method: "GET",
                 headers: {
                   "Content-Type": "application/json",
-                  Authorization: `Bearer ${token}`,
                 },
               }
             );
 
             if (!mediaResponse.ok) {
               // If first API fails, try second API
-              mediaResponse = await fetch(
+              mediaResponse = await authFetch(
                 `${API_BASE_URL}/api/proxy2/Media?$filter=ResourceRecordKey eq '${property.ListingKey}'`,
                 {
                   method: "GET",
                   headers: {
                     "Content-Type": "application/json",
-                    Authorization: `Bearer ${token}`,
                   },
                 }
               );
@@ -152,7 +164,7 @@ const PropertyList = () => {
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, []);
 
   // Lazy loading with Intersection Observer
   const lastPropertyRef = useCallback(
@@ -188,7 +200,7 @@ const PropertyList = () => {
                 <PropertyCard 
                   property={property} 
                   media={mediaData[property.ListingKey] || []} 
-                  onClick={setSelectedProperty}
+                  onClick={handlePropertyClick}
                 />
               </div>
             );
@@ -198,7 +210,7 @@ const PropertyList = () => {
                 key={`${property.ListingKey}-${index}`}
                 property={property}
                 media={mediaData[property.ListingKey] || []}
-                onClick={setSelectedProperty}
+                onClick={handlePropertyClick}
               />
             );
           }
@@ -224,18 +236,16 @@ const PropertyList = () => {
               />
             )}
             <h2 className="text-2xl font-bold my-4 text-gray-900">
-              {selectedProperty.ListPrice
-                ? `$${selectedProperty.ListPrice.toLocaleString()}`
-                : "Price on Request"}
+              <GatedPrice price={selectedProperty.ListPrice} property={selectedProperty} className="font-semibold text-black" />
             </h2>
             <p className="text-lg text-gray-800 font-semibold flex items-center gap-2">
-              <FaMapMarkerAlt className="text-red-500" />{" "}
+              <FaMapMarkerAlt className="text-[#397DCD]" />{" "}
               {selectedProperty.City}, {selectedProperty.CountyOrParish}
             </p>
 
             <div className="grid grid-cols-2 gap-4 text-gray-700 text-lg mt-6">
               <p className="flex items-center gap-2">
-                <FaBed /> {selectedProperty.BedroomsTotal || 1} Bed
+                <FaBed /> {listingBedrooms(selectedProperty)} Bed
               </p>
               <p className="flex items-center gap-2">
                 <FaBuilding /> {selectedProperty.BoardPropertyType || "N/A"}
@@ -280,7 +290,7 @@ const PropertyList = () => {
               allowFullScreen
               loading="lazy"
             ></iframe>
-<ContactForm/>
+            <InterestedButton property={selectedProperty} />
             <MortgageCalculator />
           </div>
         </div>

@@ -64,7 +64,7 @@ const BlogCard = ({ post }) => {
           </div>
         </div> */}
 
-        <h3 className="md:text-xl text-[10px] font-semibold text-gray-900 mb-2 line-clamp-2 group-hover:text-orange-300 transition-colors">
+        <h3 className="md:text-xl text-[10px] font-semibold text-gray-900 mb-2 line-clamp-2 group-hover:text-[#24558F] transition-colors">
           {post.title}
         </h3>
         <p className="text-gray-600 mb-4 md:text-xl text-[10px] line-clamp-3">
@@ -74,7 +74,7 @@ const BlogCard = ({ post }) => {
         <div className="flex items-center justify-between">
           <button
             onClick={handleButtonClick}
-            className="inline-flex md:text-xl text-[10px] items-center text-orange-300 hover:text-orange-300 font-medium transition-colors"
+            className="inline-flex md:text-xl text-[10px] items-center text-[#397DCD] hover:text-[#24558F] font-medium transition-colors"
           >
             Read More
             <ArrowRight className="w-4 h-4 ml-2" />

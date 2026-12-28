@@ -504,7 +504,7 @@ const MapComponent = () => {
     <div className="w-full flex flex-col justify-center items-center sm:p-4 relative">
       {/* Search Container */}
       <div className="w-full max-w-4xl px-2 mb-4 z-10 relative" ref={searchContainerRef}>
-        <div className="relative w-full flex flex-row items-stretch gap-2 md:gap-4 p-0.5 bg-white/80 backdrop-blur-md shadow-lg rounded-lg md:rounded-xl border border-[#FFBB9B]">
+        <div className="relative w-full flex flex-row items-stretch gap-2 md:gap-4 p-0.5 bg-white/80 backdrop-blur-md shadow-lg rounded-lg md:rounded-xl border border-[#87BCFF]">
           {/* Input Container */}
           <div className="relative flex-1">
             <MapPin className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
@@ -522,7 +522,7 @@ const MapComponent = () => {
           {/* Search Button */}
           <button
             onClick={() => handleSubmit()}
-            className="bg-[#FFBB9B] text-white px-4 py-2 md:px-6 md:py-2.5 rounded-md md:rounded-lg hover:bg-orange-300 transition-colors flex items-center justify-center gap-2 text-sm md:text-base font-medium shadow-md"
+            className="bg-[#87BCFF] text-black px-4 py-2 md:px-6 md:py-2.5 rounded-md md:rounded-lg hover:bg-[#7FB1F0] transition-colors flex items-center justify-center gap-2 text-sm md:text-base font-medium shadow-md"
           >
             <Search className="w-4 h-4 md:w-5 md:h-5" />
             <span className="hidden sm:inline">Search</span>
@@ -533,7 +533,7 @@ const MapComponent = () => {
             onClick={() => setShowFilters(!showFilters)}
             className={`px-3 py-2 rounded-md flex items-center justify-center gap-2 ${
               hasActiveFilters() 
-                ? "bg-[#FFBB9B] text-white" 
+                ? "bg-[#87BCFF] text-black" 
                 : "bg-gray-200 text-gray-800 hover:bg-gray-300"
             } transition-colors`}
           >
@@ -580,7 +580,7 @@ const MapComponent = () => {
                           onClick={() => updateFilter('propertyType', type)}
                           className={`px-3 py-1 text-sm rounded-md transition-colors ${
                             filters.propertyType === type
-                              ? "bg-[#FFBB9B] text-white"
+                              ? "bg-[#87BCFF] text-black"
                               : "bg-gray-100 text-gray-800 hover:bg-gray-200"
                           }`}
                         >
@@ -599,7 +599,7 @@ const MapComponent = () => {
                           onClick={() => updateFilter('bedrooms', num)}
                           className={`px-3 py-1 text-sm rounded-md flex items-center gap-1 transition-colors ${
                             filters.bedrooms === num
-                              ? "bg-[#FFBB9B] text-white"
+                              ? "bg-[#87BCFF] text-black"
                               : "bg-gray-100 text-gray-800 hover:bg-gray-200"
                           }`}
                         >
@@ -618,7 +618,7 @@ const MapComponent = () => {
                           onClick={() => updateFilter('bathrooms', num)}
                           className={`px-3 py-1 text-sm rounded-md flex items-center gap-1 transition-colors ${
                             filters.bathrooms === num
-                              ? "bg-[#FFBB9B] text-white"
+                              ? "bg-[#87BCFF] text-black"
                               : "bg-gray-100 text-gray-800 hover:bg-gray-200"
                           }`}
                         >
@@ -637,7 +637,7 @@ const MapComponent = () => {
                           onClick={() => updateFilter('parking', num)}
                           className={`px-3 py-1 text-sm rounded-md flex items-center gap-1 transition-colors ${
                             filters.parking === num
-                              ? "bg-[#FFBB9B] text-white"
+                              ? "bg-[#87BCFF] text-black"
                               : "bg-gray-100 text-gray-800 hover:bg-gray-200"
                           }`}
                         >
@@ -790,7 +790,7 @@ const MapComponent = () => {
                     
                     <button 
                       onClick={() => navigate(`/property/${selectedProperty.propertyData.ListingKey}`)}
-                      className="mt-3 w-full bg-[#FFBB9B] text-white py-1.5 px-3 rounded-md text-sm font-medium hover:bg-orange-400 transition-colors"
+                      className="mt-3 w-full bg-[#87BCFF] text-black py-1.5 px-3 rounded-md text-sm font-medium hover:bg-[#7FB1F0] transition-colors"
                     >
                       View Full Details
                     </button>
@@ -801,7 +801,7 @@ const MapComponent = () => {
           </GoogleMap>
         ) : (
           <div className="w-full h-[700px] flex items-center justify-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#FFBB9B]"></div>
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#87BCFF]"></div>
           </div>
         )}
       </div>

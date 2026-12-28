@@ -6,7 +6,7 @@ import MapComponent from "./MapComponent";
 
 const MapSearch = () => {
   return (
-    <div className="relative z-0 min-h-screen">
+    <div className="relative z-0 md:min-h-screen">
        <MapComponent/>
     </div>
   );

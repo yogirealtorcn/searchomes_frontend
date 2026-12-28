@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react'
+import { MotionConfig } from 'framer-motion';
 import Hero from '../components/aboutus/Hero';
 import Mission from '../components/aboutus/Mission';
 import Values from '../components/aboutus/Values';
@@ -12,6 +13,7 @@ const About = () => {
   }, []);
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="overflow-hidden">
       <Hero />
       <Mission />
@@ -20,6 +22,7 @@ const About = () => {
       <Benefits />
       <Milestones />
     </div>
+    </MotionConfig>
   )
 }
 

@@ -6,6 +6,7 @@ export default defineConfig({
   plugins: [react()],
   assetsInclude: ["**/*.PNG", "**/*.JPG", "**/*.jpg"],
   server: {
+    host: true,
     port: 5173,
     proxy: {
       "/api": {

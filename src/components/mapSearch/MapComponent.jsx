@@ -1,3 +1,5 @@
+import { propertyPath } from "../../utils/propertyUrl";
+import { listingBathrooms, listingBedrooms } from "../../utils/listingCounts";
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import {
   MapPin,
@@ -16,21 +18,58 @@ import {
 } from "@react-google-maps/api";
 import { motion, AnimatePresence } from "framer-motion";
 import Supercluster from "supercluster";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { API_BASE_URL } from "../../config";
+import { useAuth } from "../../context/AuthContext";
+import { trackSearch } from "../../utils/trackEvent";
 
 const containerStyle = {
   width: "100%",
-  height: "700px",
+  height: "100%",
 };
+
+const MAP_LIBRARIES = ["places", "geometry"];
+
+let mapAuthFailed = false;
+const mapFailureListeners = new Set();
+if (typeof window !== "undefined") {
+  const previousAuthFailure = window.gm_authFailure;
+  window.gm_authFailure = () => {
+    mapAuthFailed = true;
+    mapFailureListeners.forEach((listener) => listener());
+    if (typeof previousAuthFailure === "function") previousAuthFailure();
+  };
+}
 
 const DEFAULT_CENTER = { lat: 43.6532, lng: -79.3832 };
 
 const MapFromDatabase = () => {
-  const { isLoaded } = useJsApiLoader({
+  const { hasAccess } = useAuth();
+  const { isLoaded, loadError } = useJsApiLoader({
     googleMapsApiKey: "AIzaSyDlKnAJi9hC3r16lY5FXqm7_zHOQ760yHk",
-    libraries: ["places", "geometry"],
+    libraries: MAP_LIBRARIES,
   });
+  const [mapFailed, setMapFailed] = useState(mapAuthFailed);
+  const mapShellRef = useRef(null);
+  const filterButtonRef = useRef(null);
+
+  useEffect(() => {
+    const fail = () => setMapFailed(true);
+    mapFailureListeners.add(fail);
+    return () => mapFailureListeners.delete(fail);
+  }, []);
+
+  useEffect(() => {
+    const shell = mapShellRef.current;
+    if (!shell || !isLoaded || mapFailed) return undefined;
+    const check = () => {
+      if (shell.querySelector(".gm-err-container, .gm-err-message")) setMapFailed(true);
+    };
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(shell, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [isLoaded, mapFailed]);
 
   const [allProperties, setAllProperties] = useState([]);
   const [filteredProperties, setFilteredProperties] = useState([]);
@@ -274,10 +313,10 @@ const MapFromDatabase = () => {
         }
       }
 
-      // Price range filter
-      if (property.ListPrice) {
-        const [minPrice, maxPrice] = filters.priceRange;
-        if (property.ListPrice < minPrice || property.ListPrice > maxPrice) {
+      // Price range only when user has full access
+      if (hasAccess && property.ListPrice != null) {
+        const [minP, maxP] = filters.priceRange || [0, 10000000];
+        if (property.ListPrice < minP || property.ListPrice > maxP) {
           return false;
         }
       }
@@ -666,6 +705,8 @@ const MapFromDatabase = () => {
   const handleSubmit = async (location = searchQuery) => {
     if (!location.trim()) return;
 
+    trackSearch(location.trim(), { source: "map" });
+
     try {
       setLoading(true);
 
@@ -785,15 +826,17 @@ const MapFromDatabase = () => {
       mapRef.current.setZoom(17);
 
       // Set the selected property with all necessary data
-      setSelectedProperty({
-        position,
-        data: {
-          ...existingProperty,
-          ListingKey: existingProperty.ListingKey || existingProperty.id,
-          UnparsedAddress:
-            existingProperty.UnparsedAddress || existingProperty.address,
-        },
-      });
+      if (hasAccess) {
+        setSelectedProperty({
+          position,
+          data: {
+            ...existingProperty,
+            ListingKey: existingProperty.ListingKey || existingProperty.id,
+            UnparsedAddress:
+              existingProperty.UnparsedAddress || existingProperty.address,
+          },
+        });
+      }
 
       setShowSuggestions(false);
       if (existingProperty.UnparsedAddress) {
@@ -1359,6 +1402,14 @@ const MapFromDatabase = () => {
     },
   };
 
+  const mapUnavailable = mapFailed || Boolean(loadError);
+  const fallbackLocation =
+    searchQuery.trim() || new URLSearchParams(location.search).get("location") || "";
+  const fallbackBase = filters.listingType === "lease" ? "/lease/all" : "/sale/all";
+  const fallbackPath = fallbackLocation
+    ? `${fallbackBase}?location=${encodeURIComponent(fallbackLocation)}`
+    : fallbackBase;
+
   return (
     <div className="relative" style={{ zIndex: 1 }}>
       <AnimatePresence>
@@ -1367,10 +1418,10 @@ const MapFromDatabase = () => {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 4 }}
             exit={{ opacity: 0, height: 0 }}
-            className="fixed top-0 left-0 right-0 z-[2000] bg-[#FFBB9B]/30 overflow-hidden"
+            className="fixed top-0 left-0 right-0 z-[2000] bg-[#87BCFF]/30 overflow-hidden"
           >
             <motion.div
-              className="h-full bg-[#FFBB9B]"
+              className="h-full bg-[#87BCFF]"
               initial={{ width: 0 }}
               animate={{ width: `${loadingProgress}%` }}
               transition={{ duration: 0.3 }}
@@ -1381,13 +1432,13 @@ const MapFromDatabase = () => {
 
       {/* Search Container */}
       <div
-        className="relative z-[1000] w-full p-2"
+        className="relative z-[1000] w-full p-2 sm:p-2"
         style={{ position: "relative" }}
       >
-        <div className="flex flex-row items-stretch gap-2 md:gap-4 p-0.5 bg-white/80 backdrop-blur-md shadow-lg rounded-lg md:rounded-xl border border-[#FFBB9B]">
+        <div className="flex flex-row items-stretch gap-2 md:gap-4 p-0.5 bg-white/80 backdrop-blur-md shadow-lg rounded-lg md:rounded-xl border border-[#87BCFF]">
           {/* Input Container */}
-          <div className="relative flex-1" ref={searchContainerRef}>
-            <MapPin className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+          <div className="relative min-w-0 flex-1" ref={searchContainerRef}>
+            <MapPin className="pointer-events-none absolute left-2 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400 md:left-3 md:h-6 md:w-6" />
             <input
               type="text"
               ref={searchInputRef}
@@ -1395,8 +1446,11 @@ const MapFromDatabase = () => {
               onChange={handleSearchChange}
               onFocus={() => setShowSuggestions(true)}
               onKeyPress={(e) => e.key === "Enter" && handleSubmit()}
-              placeholder="Search city, address, or ID..."
-              className="w-full pl-10 pr-4 py-2 md:py-2 text-sm md:text-base rounded-md bg-white/90 shadow-sm focus:ring-0 focus:outline-none transition-all"
+              onKeyDown={(e) => e.key === "Escape" && setShowSuggestions(false)}
+              aria-label="Search the map by city, address, or listing ID"
+              placeholder="City or address"
+              enterKeyHint="search"
+              className="h-11 w-full pl-8 pr-2 py-2 text-base md:h-auto md:pl-10 md:pr-4 rounded-md bg-white/90 shadow-sm focus:ring-0 focus:outline-none transition-all"
             />
 
             {/* Suggestions Dropdown */}
@@ -1406,24 +1460,13 @@ const MapFromDatabase = () => {
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -10 }}
-                  className="absolute z-[1001] -mt-24 w-full bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-y-auto"
-                  style={{
-                    position: "fixed",
-                    width: searchContainerRef.current?.clientWidth,
-                    top: searchContainerRef.current
-                      ? searchContainerRef.current.getBoundingClientRect()
-                          .bottom + window.scrollY
-                      : 0,
-                    left: searchContainerRef.current
-                      ? searchContainerRef.current.getBoundingClientRect()
-                          .left + window.scrollX
-                      : 0,
-                  }}
+                  className="absolute left-0 top-full z-[1001] mt-2 w-[calc(100vw-1.5rem)] max-w-full min-w-[min(18rem,calc(100vw-1.5rem))] bg-white border border-gray-300 rounded-md shadow-lg max-h-[min(15rem,45dvh)] overflow-y-auto overscroll-contain"
                 >
                   {suggestedResults.map((result, index) => (
                     <button
                       key={index}
-                      className="w-full text-left px-4 py-2 hover:bg-gray-100 border-b border-gray-200"
+                      type="button"
+                      className="min-h-11 w-full text-left px-4 py-2 hover:bg-gray-100 border-b border-gray-200"
                       onClick={() => {
                         setSearchQuery(result.address || result.id);
                         handleSearchResult({
@@ -1454,27 +1497,34 @@ const MapFromDatabase = () => {
 
           <button
             ref={searchButtonRef}
+            type="button"
+            aria-label="Search"
             onClick={() => handleSubmit()}
-            className="bg-[#FFBB9B] text-white px-4 py-2 md:px-6 md:py-2.5 rounded-md md:rounded-lg hover:bg-orange-300 transition-colors flex items-center justify-center gap-2 text-sm md:text-base font-medium shadow-md"
+            className="min-h-11 min-w-11 shrink-0 bg-[#87BCFF] text-black px-3 py-2 md:min-h-0 md:px-6 md:py-2.5 rounded-md md:rounded-lg hover:bg-[#7FB1F0] transition-colors flex items-center justify-center gap-2 text-sm md:text-base font-medium shadow-md"
           >
             <Search className="w-4 h-4 md:w-5 md:h-5" />
             <span className="hidden sm:inline">Search</span>
           </button>
 
           <button
+            ref={filterButtonRef}
+            type="button"
+            aria-label="Filters"
+            aria-expanded={showFilters}
+            aria-controls="map-filters"
             onClick={() => setShowFilters(!showFilters)}
-            className={`px-3 py-2 rounded-md flex items-center justify-center gap-2 ${
+            className={`min-h-11 min-w-11 shrink-0 px-3 py-2 rounded-md flex items-center justify-center gap-2 md:min-h-0 ${
               hasActiveFilters()
-                ? "bg-[#FFBB9B] text-white"
+                ? "bg-[#87BCFF] text-black"
                 : "bg-gray-200 text-gray-800 hover:bg-gray-300"
             } transition-colors`}
           >
             <Filter className="w-4 h-4" />
             <span className="hidden sm:inline">Filters</span>
             {showFilters ? (
-              <ChevronUp className="w-4 h-4" />
+              <ChevronUp className="hidden w-4 h-4 sm:block" />
             ) : (
-              <ChevronDown className="w-4 h-4" />
+              <ChevronDown className="hidden w-4 h-4 sm:block" />
             )}
           </button>
         </div>
@@ -1483,17 +1533,27 @@ const MapFromDatabase = () => {
         <AnimatePresence>
           {showFilters && (
             <motion.div
+              id="map-filters"
+              role="region"
+              aria-label="Map filters"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  setShowFilters(false);
+                  filterButtonRef.current?.focus();
+                }
+              }}
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
-              className="overflow-hidden bg-white rounded-lg shadow-lg mt-2 border border-gray-200"
+              className="map-filter-panel overflow-hidden bg-white rounded-lg shadow-lg mt-2 border border-gray-200"
             >
-              <div className="p-4 space-y-0">
-                <div className="flex justify-between items-center">
-                  {/* <h3 className="font-medium text-gray-800">Filters</h3> */}
+              <div className="max-h-[min(60dvh,32rem)] overflow-y-auto overscroll-contain p-4 space-y-0 md:max-h-none">
+                <div className="mb-2 flex justify-between items-center md:mb-0">
+                  <h3 className="font-semibold text-gray-800 md:hidden">Filters</h3>
                   {hasActiveFilters() && (
                     <button
                       onClick={clearFilters}
+                      type="button"
                       className="text-sm text-gray-600 hover:text-gray-800 flex items-center gap-1"
                     >
                       <X className="w-4 h-4" />
@@ -1502,7 +1562,7 @@ const MapFromDatabase = () => {
                   )}
                 </div>
 
-                <div className="space-y-1">
+                <div className="space-y-4 md:space-y-1">
                   <div>
                     <h4 className="text-sm font-medium text-gray-700 mb-2">
                       Property Type
@@ -1520,7 +1580,7 @@ const MapFromDatabase = () => {
                           onClick={() => updateFilter("propertyType", type)}
                           className={`px-3 py-1 text-sm rounded-md transition-colors ${
                             filters.propertyType === type
-                              ? "bg-[#FFBB9B] text-white"
+                              ? "bg-[#87BCFF] text-black"
                               : "bg-gray-100 text-gray-800 hover:bg-gray-200"
                           }`}
                         >
@@ -1541,7 +1601,7 @@ const MapFromDatabase = () => {
                           onClick={() => updateFilter("bedrooms", num)}
                           className={`px-3 py-1 text-sm rounded-md flex items-center gap-1 transition-colors ${
                             filters.bedrooms === num
-                              ? "bg-[#FFBB9B] text-white"
+                              ? "bg-[#87BCFF] text-black"
                               : "bg-gray-100 text-gray-800 hover:bg-gray-200"
                           }`}
                         >
@@ -1562,7 +1622,7 @@ const MapFromDatabase = () => {
                           onClick={() => updateFilter("bathrooms", num)}
                           className={`px-3 py-1 text-sm rounded-md flex items-center gap-1 transition-colors ${
                             filters.bathrooms === num
-                              ? "bg-[#FFBB9B] text-white"
+                              ? "bg-[#87BCFF] text-black"
                               : "bg-gray-100 text-gray-800 hover:bg-gray-200"
                           }`}
                         >
@@ -1571,6 +1631,55 @@ const MapFromDatabase = () => {
                       ))}
                     </div>
                   </div>
+
+                  {hasAccess ? (
+                    <div className="space-y-2">
+                      <h4 className="text-sm font-medium text-gray-700">
+                        Price Range
+                      </h4>
+                      <div className="flex gap-2 items-center">
+                        <input
+                          type="number"
+                          className="w-full min-w-0 p-2 border border-gray-300 rounded-md text-sm"
+                          placeholder="Min"
+                          aria-label="Minimum price"
+                          inputMode="numeric"
+                          value={localPriceRange[0] || ""}
+                          onChange={(e) =>
+                            handlePriceRangeChange(
+                              e.target.value,
+                              localPriceRange[1]
+                            )
+                          }
+                          step="10000"
+                        />
+                        <span className="text-gray-400">-</span>
+                        <input
+                          type="number"
+                          className="w-full min-w-0 p-2 border border-gray-300 rounded-md text-sm"
+                          placeholder="Max"
+                          aria-label="Maximum price"
+                          inputMode="numeric"
+                          value={
+                            localPriceRange[1] === 10000000
+                              ? ""
+                              : localPriceRange[1] || ""
+                          }
+                          onChange={(e) =>
+                            handlePriceRangeChange(
+                              localPriceRange[0],
+                              e.target.value === "" ? 10000000 : e.target.value
+                            )
+                          }
+                          step="10000"
+                        />
+                      </div>
+                      <p className="text-xs text-gray-500">
+                        {formatCurrency(localPriceRange[0] || 0)} –{" "}
+                        {formatCurrency(localPriceRange[1] || 10000000)}
+                      </p>
+                    </div>
+                  ) : null}
 
                   <div>
                     <h4 className="text-sm font-medium text-gray-700 mb-2">
@@ -1583,7 +1692,7 @@ const MapFromDatabase = () => {
                           onClick={() => updateFilter("parking", num)}
                           className={`px-3 py-1 text-sm rounded-md flex items-center gap-1 transition-colors ${
                             filters.parking === num
-                              ? "bg-[#FFBB9B] text-white"
+                              ? "bg-[#87BCFF] text-black"
                               : "bg-gray-100 text-gray-800 hover:bg-gray-200"
                           }`}
                         >
@@ -1602,7 +1711,7 @@ const MapFromDatabase = () => {
                         onClick={() => updateFilter("listingType", "sale")}
                         className={`px-3 py-1 text-sm rounded-md transition-colors ${
                           filters.listingType === "sale"
-                            ? "bg-[#FFBB9B] text-white"
+                            ? "bg-[#87BCFF] text-black"
                             : "bg-gray-100 text-gray-800 hover:bg-gray-200"
                         }`}
                       >
@@ -1612,7 +1721,7 @@ const MapFromDatabase = () => {
                         onClick={() => updateFilter("listingType", "lease")}
                         className={`px-3 py-1 text-sm rounded-md transition-colors ${
                           filters.listingType === "lease"
-                            ? "bg-[#FFBB9B] text-white"
+                            ? "bg-[#87BCFF] text-black"
                             : "bg-gray-100 text-gray-800 hover:bg-gray-200"
                         }`}
                       >
@@ -1634,7 +1743,7 @@ const MapFromDatabase = () => {
                           }
                           className={`px-3 py-1 text-sm rounded-md transition-colors ${
                             filters.basement === type.toLowerCase()
-                              ? "bg-[#FFBB9B] text-white"
+                              ? "bg-[#87BCFF] text-black"
                               : "bg-gray-100 text-gray-800 hover:bg-gray-200"
                           }`}
                         >
@@ -1648,7 +1757,7 @@ const MapFromDatabase = () => {
                       sqft
                     </h4>
 
-                    <select className="w-full p-2 border rounded text-sm">
+                    <select aria-label="Square footage" className="w-full p-2 border rounded text-sm">
                       <option value="<700">&lt; 700</option>
                       <option value="700-1100">700 – 1,100</option>
                       <option value="1100-1500">1,100 – 1,500</option>
@@ -1659,122 +1768,6 @@ const MapFromDatabase = () => {
                       <option value="3500+">3,500 – 5,000+</option>
                     </select>
                   </div>
-
-                  <div className="space-y-2">
-                    <h4 className="text-sm font-medium text-gray-700">
-                      Price Range
-                    </h4>
-
-                    <div className="px-2">
-                      <div className="flex justify-between mb-1">
-                        <span className="text-xs text-gray-500">
-                          {formatCurrency(localPriceRange[0])}
-                        </span>
-                        <span className="text-xs text-gray-500">
-                          {formatCurrency(localPriceRange[1])}
-                        </span>
-                      </div>
-
-                      <div className="relative h-8">
-                        {/* Background track */}
-                        <div className="absolute top-1/2 left-0 right-0 h-1.5 bg-gray-200 rounded-full transform -translate-y-1/2"></div>
-
-                        {/* Active range */}
-                        <div
-                          className="absolute top-1/2 h-1.5 bg-[#FFBB9B] rounded-full transform -translate-y-1/2"
-                          style={{
-                            left: `${(localPriceRange[0] / 10000000) * 100}%`,
-                            right: `${
-                              100 - (localPriceRange[1] / 10000000) * 100
-                            }%`,
-                          }}
-                        ></div>
-
-                        {/* Thumb for min price */}
-                        <div
-                          className="absolute w-4 h-4 top-1/2 bg-white rounded-full border-2 border-[#FFBB9B] shadow-md transform -translate-y-1/2 cursor-pointer z-20"
-                          style={{
-                            left: `${(localPriceRange[0] / 10000000) * 100}%`,
-                          }}
-                          onMouseDown={handleThumbMouseDown("min")}
-                          onTouchStart={handleThumbTouchStart("min")}
-                        ></div>
-
-                        {/* Thumb for max price */}
-                        <div
-                          className="absolute w-4 h-4 top-1/2 bg-white rounded-full border-2 border-[#FFBB9B] shadow-md transform -translate-y-1/2 cursor-pointer z-20"
-                          style={{
-                            left: `${(localPriceRange[1] / 10000000) * 100}%`,
-                          }}
-                          onMouseDown={handleThumbMouseDown("max")}
-                          onTouchStart={handleThumbTouchStart("max")}
-                        ></div>
-
-                        {/* Clickable track */}
-                        <div
-                          className="absolute top-0 left-0 right-0 h-full cursor-pointer"
-                          onClick={handleTrackClick}
-                          onTouchStart={handleTrackTouchStart}
-                        ></div>
-                      </div>
-                    </div>
-
-                    {/* Input fields remain the same */}
-                    <div className="flex items-center gap-3">
-                      <div className="flex-1">
-                        <label className="block text-xs text-gray-500 mb-1">
-                          Min Price
-                        </label>
-                        <input
-                          type="number"
-                          value={
-                            localPriceRange[0] === 0 ? "" : localPriceRange[0]
-                          }
-                          onChange={(e) => {
-                            const minVal =
-                              e.target.value === ""
-                                ? ""
-                                : Math.min(
-                                    Number(e.target.value),
-                                    localPriceRange[1]
-                                  );
-                            handlePriceRangeChange(minVal, localPriceRange[1]);
-                          }}
-                          className="w-full p-2 border rounded text-sm"
-                          min="0"
-                          max={localPriceRange[1]}
-                          placeholder="Min"
-                        />
-                      </div>
-                      <div className="flex-1">
-                        <label className="block text-xs text-gray-500 mb-1">
-                          Max Price
-                        </label>
-                        <input
-                          type="number"
-                          value={
-                            localPriceRange[1] === 10000000
-                              ? ""
-                              : localPriceRange[1]
-                          }
-                          onChange={(e) => {
-                            const maxVal =
-                              e.target.value === ""
-                                ? ""
-                                : Math.max(
-                                    Number(e.target.value),
-                                    localPriceRange[0]
-                                  );
-                            handlePriceRangeChange(localPriceRange[0], maxVal);
-                          }}
-                          className="w-full p-2 border rounded text-sm"
-                          min={localPriceRange[0]}
-                          max="10000000"
-                          placeholder="Max"
-                        />
-                      </div>
-                    </div>
-                  </div>
                 </div>
               </div>
             </motion.div>
@@ -1784,14 +1777,27 @@ const MapFromDatabase = () => {
 
       {/* Map Container */}
       <div
-        className="w-full flex flex-col items-center sm:p-4 gap-4 "
+        ref={mapShellRef}
+        className="map-shell w-full flex flex-col items-center sm:p-4 gap-4 "
         style={{
           position: "relative",
           zIndex: 0,
-          marginTop: "-20px",
         }}
       >
-        {isLoaded ? (
+        {mapUnavailable ? (
+          <div role="alert" className="mx-4 my-6 flex max-w-md flex-col items-center rounded-xl border border-[#e4e9ef] bg-[#f8fafc] px-4 py-8 text-center">
+            <MapPin className="h-8 w-8 text-[#2864a5]" aria-hidden="true" />
+            <h2 className="mt-3 text-lg font-semibold text-[#142333]">The map is unavailable right now</h2>
+            <p className="mt-1 text-sm text-[#697586]">
+              You can still browse {filters.listingType === "lease" ? "homes for lease" : "homes for sale"}
+              {fallbackLocation ? ` in ${fallbackLocation}` : ""} in the list view.
+            </p>
+            <Link to={fallbackPath} className="site-button mt-4">
+              View listings
+            </Link>
+          </div>
+        ) : isLoaded ? (
+          <div className="map-canvas w-full">
           <GoogleMap
             mapContainerStyle={containerStyle}
             center={DEFAULT_CENTER}
@@ -1841,7 +1847,7 @@ const MapFromDatabase = () => {
                     icon={{
                       url: `data:image/svg+xml;utf-8,${encodeURIComponent(
                         `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
-              <circle cx="20" cy="20" r="18" fill="#FF6B6B" stroke="#FFF" stroke-width="2"/>
+              <circle cx="20" cy="20" r="18" fill="#397DCD" stroke="#FFF" stroke-width="2"/>
               <text x="20" y="25" font-family="Arial" font-size="14" fill="white" text-anchor="middle" font-weight="bold">${pointCount}</text>
             </svg>`
                       )}`,
@@ -1860,7 +1866,9 @@ const MapFromDatabase = () => {
                   : `$${Math.round(priceInMillions)}M`;
               };
 
-              const priceText = formatPrice(cluster.properties.ListPrice);
+              const priceText = hasAccess
+                ? formatPrice(cluster.properties.ListPrice) || "N/A"
+                : "••••";
 
               // Small elegant marker with price
 
@@ -1868,17 +1876,28 @@ const MapFromDatabase = () => {
                 <Marker
                   key={`property-${cluster.properties.propertyId}`}
                   position={{ lat: latitude, lng: longitude }}
-                  onClick={() =>
+                  onClick={() => {
+                    if (!hasAccess) return;
+                    const key =
+                      cluster.properties?.ListingKey ||
+                      cluster.properties?.propertyId;
+                    if (key) {
+                      window.location.href = propertyPath({
+                        ...cluster.properties,
+                        ListingKey: key,
+                      });
+                      return;
+                    }
                     setSelectedProperty({
                       position: { lat: latitude, lng: longitude },
                       data: cluster.properties,
-                    })
-                  }
+                    });
+                  }}
                   icon={{
                     url: `data:image/svg+xml;base64,${btoa(
                       `<svg xmlns="http://www.w3.org/2000/svg" width="50" height="40" viewBox="0 0 93 40">
           <g>
-            <path d="M4 0h85c2.2 0 4 1.8 4 4v24c0 2.2-1.8 4-4 4H54L46.5 40 39 32H4c-2.2 0-4-1.8-4-4V4C0 1.8 1.8 0 4 0z" fill="#FF6B6B"/>
+            <path d="M4 0h85c2.2 0 4 1.8 4 4v24c0 2.2-1.8 4-4 4H54L46.5 40 39 32H4c-2.2 0-4-1.8-4-4V4C0 1.8 1.8 0 4 0z" fill="#397DCD"/>
             <text x="46.5" y="20" font-family="Arial" font-size="13" fill="white" text-anchor="middle" font-weight="bold">${priceText}</text>
           </g>
         </svg>`
@@ -1893,7 +1912,7 @@ const MapFromDatabase = () => {
                 position={selectedProperty.position}
                 onCloseClick={() => setSelectedProperty(null)}
               >
-                <div className="p-3 w-[50vw] sm:min-w-[200px] sm:max-w-[300px] bg-white rounded-xl shadow-lg border border-gray-100">
+                <div className="p-3 w-[min(60vw,300px)] sm:min-w-[200px] sm:max-w-[300px] bg-white rounded-xl shadow-lg border border-gray-100">
                   <h3 className="text-base font-semibold text-gray-800 mb-2">
                     Property Details
                   </h3>
@@ -1970,13 +1989,17 @@ const MapFromDatabase = () => {
                       <span className="font-medium text-gray-700">
                         Bedrooms:
                       </span>{" "}
-                      {selectedProperty.data.BedroomsTotal || "N/A"}
+                      {selectedProperty.data.ListingKey
+                        ? listingBedrooms(selectedProperty.data)
+                        : selectedProperty.data.BedroomsTotal || "N/A"}
                     </div>
                     <div>
                       <span className="font-medium text-gray-700">
                         Bathrooms:
                       </span>{" "}
-                      {selectedProperty.data.BathroomsTotalInteger || "N/A"}
+                      {selectedProperty.data.ListingKey
+                        ? listingBathrooms(selectedProperty.data)
+                        : selectedProperty.data.BathroomsTotalInteger || "N/A"}
                     </div>
                     <div>
                       <span className="font-medium text-gray-700">Price:</span>{" "}
@@ -2020,11 +2043,12 @@ const MapFromDatabase = () => {
                           .trim();
                       }
 
+                      if (!hasAccess) return;
                       window.location.href = `/search/all?location=${encodeURIComponent(
                         cleanAddress
                       )}`;
                     }}
-                    className="mt-3 w-full bg-[#FF7F50] hover:bg-[#FF9369] text-white text-xs font-semibold py-2 rounded-md transition-all"
+                    className="mt-3 w-full bg-[#397DCD] hover:bg-[#24558F] text-white min-h-11 text-sm font-semibold py-2 rounded-md transition-all"
                   >
                     View Property
                   </button>
@@ -2032,8 +2056,9 @@ const MapFromDatabase = () => {
               </InfoWindow>
             )}
           </GoogleMap>
+          </div>
         ) : (
-          <p>Loading Map...</p>
+          <div role="status" className="map-canvas flex w-full items-center justify-center bg-gray-100 text-gray-600">Loading map…</div>
         )}
       </div>
     </div>

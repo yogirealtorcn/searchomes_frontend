@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { Routes, Route, useLocation } from "react-router-dom";
+import React, { useEffect } from "react";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Navbar from "./components/Navbar/Navbar";
 import Home from "./pages/Home";
 import MapSearch from "./components/mapSearch/MapSearch";
@@ -11,70 +11,84 @@ import Aboutus from "./pages/About";
 import Contact from "./pages/Contact";
 import Assignment from "./components/assignment/Assignment";
 import Footer from "./components/footer";
-import LoginModal from "./components/auth/LoginModal";
 import Hero from "./components/Hero";
-import bgImageDesktop from "./assets/Newsh.png";
-import bgImageMobile from "./assets/bgMobile.PNG"; 
-import Signup from "./components/signup";
-import Login from "./components/auth/Login";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import TermsAndConditions from "./pages/TermsAndConditions";
 import SearchByLocation from "./components/properties/abra/SearchByLocation";
 import AddressSpecficSearch from "./components/properties/abra/AddressSpecficSearch";
 import SoldHomeSearch from "./components/properties/abra/SoldHomeSearch";
 import PriceDropSearch from "./components/properties/abra/PriceDropSearch";
+import ProgressiveSignupModal from "./components/auth/ProgressiveSignupModal";
+import PropertyDetailPage from "./components/properties/PropertyDetailPage";
+import UserActionTracker from "./components/analytics/UserActionTracker";
+import WebAnalytics from "./components/analytics/WebAnalytics";
+import ClassificationListingsPage from "./components/properties/ClassificationListingsPage";
+import OffMarket from "./pages/OffMarket";
+import OffMarketPropertyPage from "./pages/OffMarketPropertyPage";
+import DealLandingRoute from "./components/properties/DealLandingRoute";
+import AdminOffMarket from "./pages/AdminOffMarket";
+import { useAuth } from "./context/AuthContext";
 
 const Layout = () => {
   const location = useLocation();
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [backgroundImage, setBackgroundImage] = useState(bgImageDesktop);
+  const { closeSignup } = useAuth();
 
-  const handleLoginClick = () => setIsModalOpen(true);
-  const closeModal = () => setIsModalOpen(false);
-
+  // Signup lives on listing pages now — close it if user navigates back to home
   useEffect(() => {
-    const checkScreenSize = () => {
-      if (window.innerWidth <= 768) {
-        setBackgroundImage(bgImageMobile);
-      } else {
-        setBackgroundImage(bgImageDesktop);
-      }
-    };
-
-    checkScreenSize();
-    window.addEventListener("resize", checkScreenSize);
-    return () => window.removeEventListener("resize", checkScreenSize);
-  }, []);
+    if (location.pathname === "/") closeSignup();
+  }, [location.pathname, closeSignup]);
 
   return (
-    <div className="w-full min-h-screen">
+    <div className={/^\/(estate-sales|off-market|power-of-sale)\/?$/.test(location.pathname) ? "site-shell estate-page w-full min-w-0" : "site-shell w-full min-w-0 min-h-screen"}>
+      <UserActionTracker />
+      <WebAnalytics />
       {location.pathname === "/" ? (
-        <div
-          className="w-full bg-cover bg-center bg-no-repeat md:h-[700px] h-[700px]"
-          style={{ backgroundImage: `url(${backgroundImage})` }}
-        >
+        <div className="w-full bg-white">
           <Navbar />
           <Hero />
         </div>
       ) : (
-        <Navbar onLoginClick={handleLoginClick} />
+        <Navbar />
       )}
-
-      {isModalOpen && <LoginModal onClose={closeModal} />}
 
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/signup" element={<Signup />} />
-        <Route path="/login" element={<Login />} />
         <Route path="/map" element={<MapSearch />} />
         <Route path="/sale/all" element={<ListingsPage />} />
-                {/* show added here  */}
         <Route path="/show/all" element={<ShowListingAfterSearch />} />
         <Route path="/sold-home-search" element={<SoldHomeSearch />} />
         <Route path="/price-drop-search" element={<PriceDropSearch />} />
         <Route path="/search/all" element={<SearchByLocation />} />
         <Route path="/address/all" element={<AddressSpecficSearch />} />
         <Route path="/lease/all" element={<ListingPageLease />} />
+        <Route path="/property/:slug" element={<PropertyDetailPage />} />
+        <Route
+          path="/power-of-sale-homes"
+          element={<Navigate to="/power-of-sale" replace />}
+        />
+        <Route
+          path="/power-of-sale"
+          element={<DealLandingRoute category="power_of_sale" />}
+        />
+        <Route
+          path="/power-of-sale/all"
+          element={<ClassificationListingsPage category="power_of_sale" />}
+        />
+        <Route
+          path="/estate-sales"
+          element={<DealLandingRoute category="estate" />}
+        />
+        <Route
+          path="/estate-sales/all"
+          element={<ClassificationListingsPage category="estate" />}
+        />
+        <Route path="/admin/off-market" element={<AdminOffMarket />} />
+        <Route
+          path="/off-market"
+          element={<DealLandingRoute category="off_market" />}
+        />
+        <Route path="/off-market/all" element={<OffMarket />} />
+        <Route path="/off-market/:id" element={<OffMarketPropertyPage />} />
         <Route path="/blogs" element={<BlogSection />} />
         <Route path="/about" element={<Aboutus />} />
         <Route path="/contact" element={<Contact />} />
@@ -84,6 +98,7 @@ const Layout = () => {
       </Routes>
 
       <Footer />
+      <ProgressiveSignupModal />
     </div>
   );
 };

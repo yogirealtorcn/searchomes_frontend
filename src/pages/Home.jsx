@@ -7,11 +7,12 @@ import Steps from "../components/Steps";
 import Testimonials from "../components/testimonial";
 import Blog from "../components/Blog";
 import PriceDropSection from "../components/home/PriceDropSection";
-import ResaleHomesSection from "../components/home/ResaleHomesSection";
-import TrustedBuildersSection from "../components/home/TrustedBuildersSection";
+// import ResaleHomesSection from "../components/home/ResaleHomesSection";
+import PropertyDealsSection from "../components/home/PropertyDealsSection";
+// import TrustedBuildersSection from "../components/home/TrustedBuildersSection";
 import StoriesSection from "../components/home/StoriesSection";
 import Contact from "./Contact";
-import ExclusiveAssignment from "../components/blog/ExclusiveAssignment";
+// import ExclusiveAssignment from "../components/blog/ExclusiveAssignment";
 
 const Home = () => {
   return (
@@ -20,9 +21,10 @@ const Home = () => {
       <Companies />
       <Features />
       <PriceDropSection />
-      <ResaleHomesSection />
-      <TrustedBuildersSection />
-      <ExclusiveAssignment/>
+      {/* <ResaleHomesSection /> */}
+      <PropertyDealsSection />
+      {/* <TrustedBuildersSection /> */}
+      {/* <ExclusiveAssignment /> */}
       {/* <Contact/> */}
       {/* <StoriesSection /> */}
       {/* <Properties /> */}

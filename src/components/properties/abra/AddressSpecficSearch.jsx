@@ -1,5 +1,9 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
-import { useLocation } from "react-router-dom";
+import SearchResultsHeader from "../../SmallComponent/SearchResultsHeader";
+import PropertyCard from "./PropertyCard";
+import { FilterDrawer, ListingSearchForm, ListingSkeletonGrid, ListingState, ListingToolbar } from "../ListingResults";
+import { propertyPath } from "../../../utils/propertyUrl";
+import React, { useState, useEffect, useRef } from "react";
+import { useLocation, useNavigate} from "react-router-dom";
 import {
   FaBed,
   FaBuilding,
@@ -18,18 +22,30 @@ import {
   FaTimes,
   FaHome,
 } from "react-icons/fa";
-import { debounce } from "lodash";
 import MortgageCalculator from "./MortgageCalculator";
-import ContactForm from "../../contact/contactForm";
+import InterestedButton from "../InterestedButton";
 import { BathIcon } from "lucide-react";
-import TimeDisplay from "../../SmallComponent/TimeDisplay";
 import { API_BASE_URL } from "../../../config";
+import { authFetch } from "../../../utils/authFetch";
+import { trackPropertyClick } from "../../../utils/trackEvent";
+import { listingBathrooms, listingBedrooms } from "../../../utils/listingCounts";
+import GatedPrice from "../../../components/gated/GatedPrice";
+import PropertyViewCount from "../../SmallComponent/PropertyViewCount";
+import PriceRangeFilter, { appendPriceRangeFilter } from "../../../components/gated/PriceRangeFilter";
+import { useAuth } from "../../../context/AuthContext";
+import { useDebouncedValue, useFilteredPageLoad } from "../../../hooks/useAutoFilters";
 
 const AddressSpecficSearch = () => {
+  const { hasAccess, openSignup } = useAuth();
+  const navigate = useNavigate();
+  const [priceRange, setPriceRange] = useState({ min: "", max: "" });
+  const appliedPriceRange = useDebouncedValue(priceRange);
+  const latestRequest = useRef(0);
   const [properties, setProperties] = useState([]);
   const [mediaData, setMediaData] = useState({});
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [selectedProperty, setSelectedProperty] = useState(null);
   const [propertyTypeFilter, setPropertyTypeFilter] = useState(
@@ -39,7 +55,6 @@ const AddressSpecficSearch = () => {
   const [statusFilter, setStatusFilter] = useState("Sold");
   const [transactionTypeFilter, setTransactionTypeFilter] =
     useState("For Sale");
-  const [priceRange, setPriceRange] = useState({ min: "", max: "" });
   const [allPropertyImages, setAllPropertyImages] = useState([]);
   const [showAllPhotos, setShowAllPhotos] = useState(false);
   const [currentFullScreenIndex, setCurrentFullScreenIndex] = useState(0);
@@ -62,10 +77,6 @@ const AddressSpecficSearch = () => {
   const [bedFilter, setBedFilter] = useState("");
   const [ageFilter, setAgeFilter] = useState("11-20");
 
-  const token =
-    "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ2ZW5kb3IvdHJyZWIvODE0OSIsImF1ZCI6IkFtcFVzZXJzUHJkIiwicm9sZXMiOlsiQW1wVmVuZG9yIl0sImlzcyI6InByb2QuYW1wcmUuY2EiLCJleHAiOjI1MzQwMjMwMDc5OSwiaWF0IjoxNzQyNDg3MjI0LCJzdWJqZWN0VHlwZSI6InZlbmRvciIsInN1YmplY3RLZXkiOiI4MTQ5IiwianRpIjoiN2JmNTIzYzY5ZmEzYjliZiIsImN1c3RvbWVyTmFtZSI6InRycmViIn0.pdTKWIHU6PtOu6Qq1NHKJvgSU-yUEVrbqXSNmFG68RE";
-
-  // Initialize image loading states when properties are fetched
   useEffect(() => {
     if (properties.length > 0) {
       const initialLoadingStates = {};
@@ -92,10 +103,14 @@ const AddressSpecficSearch = () => {
   }, [page, hasMore, loading]);
 
   const fetchProperties = async (pageNum, isPrefetch = false) => {
-    if (!isPrefetch) setLoading(true);
+    // A newer page load makes older loads and prefetches out of date.
+    if (!isPrefetch) latestRequest.current += 1;
+    const requestId = latestRequest.current;
+    const isStale = () => requestId !== latestRequest.current;
+    if (!isPrefetch) { setLoadError(false); setLoading(true); }
   
     try {
-      const savedAddresses = JSON.parse(localStorage.getItem("savedAddresses") || []) || [];
+      const savedAddresses = JSON.parse(localStorage.getItem("savedAddresses") || "[]") || [];
       const currentSearch = searchLocation?.toLowerCase().trim();
       let filterParts = [];
   
@@ -111,17 +126,17 @@ const AddressSpecficSearch = () => {
         if (matchingAddress) {
           const addressUrl = `${API_BASE_URL}/api/proxy/Property?$filter=(contains(UnparsedAddress, '${matchingAddress.value}') or contains(PostalCode, '${matchingAddress.value}') or contains(ListingKey, '${matchingAddress.value}')) and MlsStatus eq 'Sold'`;
   
-          const apiResponse = await fetch(addressUrl, {
+          const apiResponse = await authFetch(addressUrl, {
             method: "GET",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
             },
           });
   
           if (!apiResponse.ok) throw new Error(`HTTP error! Status: ${apiResponse.status}`);
   
           const apiData = await apiResponse.json();
+          if (isStale()) return;
   
           if (!isPrefetch) {
             setProperties(apiData.value || []);
@@ -159,31 +174,27 @@ const AddressSpecficSearch = () => {
       // ... other property type filters remain the same ...
   
       // Price range filter
-      if (priceRange.min !== "" || priceRange.max !== "") {
-        let minPrice = priceRange.min !== "" ? parseInt(priceRange.min) : 0;
-        let maxPrice = priceRange.max !== "" ? parseInt(priceRange.max) : Number.MAX_SAFE_INTEGER;
-        minPrice = Math.max(minPrice, 500000);
-        filterParts.push(`ListPrice ge ${minPrice} and ListPrice le ${maxPrice}`);
-      }
   
       // Construct final API request
+      appendPriceRangeFilter(filterParts, appliedPriceRange, hasAccess);
+
       const filterQuery = filterParts.length > 0 ? `&$filter=${filterParts.join(" and ")}` : "";
       const orderBy = "&$orderby=ModificationTimestamp desc";
       const requestUrl = `${API_BASE_URL}/api/proxy/Property?$top=${itemsPerPage}&$skip=${
         (pageNum - 1) * itemsPerPage
       }${filterQuery}${orderBy}`;
   
-      const response = await fetch(requestUrl, {
+      const response = await authFetch(requestUrl, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
         },
       });
   
       if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
   
       const data = await response.json();
+      if (isStale()) return;
   
       if (!isPrefetch) {
         setProperties(data.value);
@@ -193,23 +204,12 @@ const AddressSpecficSearch = () => {
         setPrefetchedPage(data.value);
       }
     } catch (error) {
-      console.error("Error fetching properties:", error);
+      if (!isPrefetch && !isStale()) setLoadError(true);
+        console.error("Error fetching properties:", error);
     } finally {
-      if (!isPrefetch) setLoading(false);
+      if (!isPrefetch && !isStale()) setLoading(false);
     }
   };
-
-  const debouncedFetchProperties = useCallback(
-    debounce((pageNum) => fetchProperties(pageNum), 300),
-    [
-      token,
-      searchLocation,
-      propertyTypeFilter,
-      statusFilter,
-      transactionTypeFilter,
-      priceRange,
-    ]
-  );
 
   const fetchMediaForProperty = async (listingKey) => {
     if (mediaDataCache.current[listingKey]) {
@@ -225,13 +225,12 @@ const AddressSpecficSearch = () => {
     }
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/proxy/Media?$filter=ResourceRecordKey eq '${listingKey}'`,
         {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -268,13 +267,12 @@ const AddressSpecficSearch = () => {
         return processMediaData(mediaDataCache.current[listingKey]);
       }
 
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/proxy/Media?$filter=ResourceRecordKey eq '${listingKey}'`,
         {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -317,13 +315,12 @@ const AddressSpecficSearch = () => {
 
   const fetchPropertyRooms = async (listingKey) => {
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/proxy/PropertyRooms?$filter=ListingKey eq '${listingKey}'`,
         {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -339,54 +336,39 @@ const AddressSpecficSearch = () => {
     }
   };
 
-  const handlePropertyClick = async (property) => {
-    setSelectedProperty(property);
-    const images = await fetchAllImagesForProperty(property.ListingKey);
-    setAllPropertyImages(images);
-    setCurrentFullScreenIndex(0);
-    await fetchPropertyRooms(property.ListingKey);
-    await fetchListingHistoryByAddress(property.UnparsedAddress);
-    await fetchHomesForSaleCount(property.UnparsedAddress);
-  };
-
-  const handleImageLoad = (listingKey) => {
-    setImageLoadingStates((prev) => ({
-      ...prev,
-      [listingKey]: false,
-    }));
-  };
-
-  const handleImageError = (listingKey) => {
-    setImageLoadingStates((prev) => ({
-      ...prev,
-      [listingKey]: false,
-    }));
-  };
-
-  // Replace the debounced version with a direct call:
-  useEffect(() => {
-    setPage(1);
-    fetchProperties(1); // Call directly without debounce
-  }, [
-    searchLocation,
-    propertyTypeFilter,
-    statusFilter,
-    transactionTypeFilter,
-    priceRange,
-    bedFilter,
-  ]);
-
-  useEffect(() => {
-    debouncedFetchProperties(page);
-  }, [page, debouncedFetchProperties]);
-
+  
   const handlePriceChange = (e, type) => {
-    const value = e.target.value === "" ? "" : parseInt(e.target.value);
-    setPriceRange((prev) => ({
-      ...prev,
-      [type]: value,
-    }));
+    const value = e.target.value;
+    setPriceRange((prev) => ({ ...prev, [type]: value }));
   };
+
+  const handlePropertyClick = (property) => {
+    if (!property?.ListingKey) return;
+    trackPropertyClick(property, { gated: !hasAccess });
+    if (!hasAccess) {
+      openSignup(property); // unlock form on listing page
+      return;
+    }
+    navigate(propertyPath(property));
+  };
+
+  
+
+
+  useFilteredPageLoad({
+    page,
+    setPage,
+    filterKey: JSON.stringify([
+      searchLocation,
+      propertyTypeFilter,
+      statusFilter,
+      transactionTypeFilter,
+      bedFilter,
+      appliedPriceRange,
+      hasAccess,
+    ]),
+    load: fetchProperties,
+  });
 
   const handleNextPage = () => {
     if (prefetchedPage) {
@@ -416,7 +398,7 @@ const AddressSpecficSearch = () => {
         .replace(/'/g, "''") // Escape single quotes for OData
         .replace(/[#]/g, ""); // Remove special characters that might cause issues
 
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/proxy/Property?$filter=contains(UnparsedAddress,'${encodeURIComponent(
           cleanedAddress
         )}')&$orderby=ModificationTimestamp desc`,
@@ -424,7 +406,6 @@ const AddressSpecficSearch = () => {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -466,11 +447,10 @@ const AddressSpecficSearch = () => {
         filterParts.length > 0 ? `&$filter=${filterParts.join(" and ")}` : "";
       const countUrl = `${API_BASE_URL}/api/proxy/Property?$count=true${filterQuery}`;
 
-      const response = await fetch(countUrl, {
+      const response = await authFetch(countUrl, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
         },
       });
 
@@ -492,17 +472,6 @@ const AddressSpecficSearch = () => {
     }
   }, [searchLocation]);
 
-  const PropertyCardSkeleton = () => (
-    <div className="bg-white rounded-lg shadow-md overflow-hidden border border-gray-200 animate-pulse">
-      <div className="w-full h-40 sm:h-48 md:h-52 bg-gray-300"></div>
-      <div className="p-4 space-y-3">
-        <div className="h-4 bg-gray-300 rounded w-1/4"></div>
-        <div className="h-6 bg-gray-300 rounded w-3/4"></div>
-        <div className="h-4 bg-gray-300 rounded w-2/3"></div>
-        <div className="h-4 bg-gray-300 rounded w-1/2"></div>
-      </div>
-    </div>
-  );
 
   // for bed filter
 
@@ -512,7 +481,7 @@ const AddressSpecficSearch = () => {
   };
 
   return (
-    <div className="p-6">
+    <div className="p-4 sm:p-6">
       {/* <h1 className="text-2xl font-bold mb-4">
         {searchLocation
           ? `Properties matching "${searchLocation}"`
@@ -521,7 +490,7 @@ const AddressSpecficSearch = () => {
 
       {/* Filter Section */}
       <div className="md:flex hidden bg-white p-4 -mt-10 rounded-lg shadow-md mb-2">
-        <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Property Type
@@ -585,103 +554,20 @@ const AddressSpecficSearch = () => {
             </select>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Price Range
-            </label>
-            <div className="flex gap-2">
-              <input
-                type="number"
-                placeholder="Min"
-                className="w-1/2 p-2 border border-gray-300 rounded-md"
-                value={priceRange.min}
-                onChange={(e) => handlePriceChange(e, "min")}
-              />
-              <input
-                type="number"
-                placeholder="Max"
-                className="w-1/2 p-2 border border-gray-300 rounded-md"
-                value={priceRange.max}
-                onChange={(e) => handlePriceChange(e, "max")}
-              />
-            </div>
-          </div>
+          <PriceRangeFilter
+            priceRange={priceRange}
+            onChange={handlePriceChange}
+          />
 
-          {/* <div className="flex items-end">
-            <button
-              className="w-full bg-orange-500 text-white p-2 rounded-md hover:bg-orange-600 transition-colors"
-              onClick={() => debouncedFetchProperties(1)}
-            >
-              Apply Filters
-            </button>
-          </div> */}
         </div>
       </div>
 
-      {/* Mobile Filter Button */}
-      <div className="md:hidden fixed bottom-6 right-6 z-[99999]">
-        <button
-          onClick={() => setShowFilters(true)}
-          className="bg-orange-500 text-white p-4 rounded-full shadow-lg hover:bg-orange-600 transition-colors"
-        >
-          <svg
-            className="w-6 h-6"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
-            />
-          </svg>
-        </button>
-      </div>
-
-      {/* Filter Drawer */}
-      <div
-        className={`fixed inset-0 bg-black bg-opacity-50 z-40 transition-opacity duration-300 ${
-          showFilters ? "opacity-100" : "opacity-0 pointer-events-none"
-        }`}
-      >
-        <div
-          className={`absolute right-0 top-0 h-full w-4/5 max-w-sm bg-white shadow-xl transform transition-transform duration-300 ${
-            showFilters ? "translate-x-0" : "translate-x-full"
-          }`}
-        >
-          <div className="p-4 mt-24 h-full flex flex-col">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold">Filters</h2>
-              <button
-                onClick={() => setShowFilters(false)}
-                className="text-gray-500 hover:text-gray-700"
-              >
-                <svg
-                  className="w-6 h-6"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
-              </button>
-            </div>
-
-            <div className="flex-grow overflow-y-auto">
+      <FilterDrawer open={showFilters} onClose={() => setShowFilters(false)} subtitle="Sold homes" onReset={() => { setPropertyTypeFilter("Residential Freehold"); setAgeFilter("11-20"); setStatusFilter("Sold"); setTransactionTypeFilter("For Sale"); setBedFilter(""); setPriceRange({ min: "", max: "" }); }}>
               <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="addressspecficsearch-filter-1" className="block text-sm font-medium text-gray-700 mb-1">
                   Property Type
                 </label>
-                <select
+                <select id="addressspecficsearch-filter-1"
                   className="w-full p-2 border border-gray-300 rounded-md"
                   value={propertyTypeFilter}
                   onChange={(e) => setPropertyTypeFilter(e.target.value)}
@@ -695,11 +581,11 @@ const AddressSpecficSearch = () => {
                 </select>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+              <div className="mb-4">
+                <label htmlFor="addressspecficsearch-filter-2" className="block text-sm font-medium text-gray-700 mb-1">
                   Age (years)
                 </label>
-                <select
+                <select id="addressspecficsearch-filter-2"
                   className="w-full p-2 border border-gray-300 rounded-md"
                   value={ageFilter}
                   onChange={(e) => setAgeFilter(e.target.value)}
@@ -715,11 +601,11 @@ const AddressSpecficSearch = () => {
                 </select>
               </div>
 
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+              <div className="filter-half mb-4">
+                <label htmlFor="addressspecficsearch-filter-3" className="block text-sm font-medium text-gray-700 mb-1">
                   Status
                 </label>
-                <select
+                <select id="addressspecficsearch-filter-3"
                   className="w-full p-2 border border-gray-300 rounded-md"
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
@@ -731,11 +617,11 @@ const AddressSpecficSearch = () => {
                 </select>
               </div>
 
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Transaction Type
+              <div className="filter-half mb-4">
+                <label htmlFor="addressspecficsearch-filter-4" className="block text-sm font-medium text-gray-700 mb-1">
+                  Sale or Lease
                 </label>
-                <select
+                <select id="addressspecficsearch-filter-4"
                   className="w-full p-2 border border-gray-300 rounded-md"
                   value={transactionTypeFilter}
                   onChange={(e) => setTransactionTypeFilter(e.target.value)}
@@ -747,10 +633,10 @@ const AddressSpecficSearch = () => {
               </div>
 
               <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="addressspecficsearch-filter-5" className="block text-sm font-medium text-gray-700 mb-1">
                   Beds
                 </label>
-                <select
+                <select id="addressspecficsearch-filter-5"
                   className="w-full p-2 border border-gray-300 rounded-md"
                   value={bedFilter}
                   onChange={handleBedFilterChange}
@@ -763,139 +649,70 @@ const AddressSpecficSearch = () => {
                   <option value="5">5+</option>
                 </select>
               </div>
+              <PriceRangeFilter
+                priceRange={priceRange}
+                onChange={handlePriceChange}
+                mobile
+              />
+      </FilterDrawer>
 
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Price Range
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="number"
-                    placeholder="Min"
-                    className="w-full p-2 border border-gray-300 rounded-md"
-                    // value={priceRange.min}
+      <ListingSearchForm
+        value={searchLocation || ""}
+        dropParams={["city"]}
+        label="Search by address"
+        placeholder="Street address or postal code"
+      />
 
-                    value="500000"
-                    onChange={(e) => handlePriceChange(e, "min")}
-                  />
-                  <span className="flex items-center">-</span>
-                  <input
-                    type="number"
-                    placeholder="Max"
-                    className="w-full p-2 border border-gray-300 rounded-md"
-                    value={priceRange.max}
-                    onChange={(e) => handlePriceChange(e, "max")}
-                  />
-                </div>
-              </div>
-            </div>
+      <ListingToolbar onOpenFilters={() => setShowFilters(true)} filtersOpen={showFilters}>
+        <SearchResultsHeader
+          count={loadError ? null : (searchLocation && totalHomesForSale > 0 ? totalHomesForSale : properties.length)}
+          loading={loading && properties.length === 0}
+          showLabel
+          listingLabel="Sold homes"
+          listingLabelSingular="Sold home"
+          location={[searchLocation, searchLocationCity].filter(Boolean).join(", ")}
+        />
+      </ListingToolbar>
 
-            <div className="mt-auto pt-4 border-t">
-              <button
-                className="w-full bg-orange-500 text-white p-3 rounded-md hover:bg-orange-600 transition-colors"
-                onClick={() => {
-                  debouncedFetchProperties(1);
-                  setShowFilters(false);
-                }}
-              >
-                Apply Filters
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {loading && properties.length === 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-6 mt-10 sm:mt-0">
-          {[...Array(10)].map((_, i) => (
-            <PropertyCardSkeleton key={i} />
-          ))}
-        </div>
-      )}
-
-      {properties.length === 0 && !loading && (
-        <p className="text-center text-gray-500">
-          No properties found matching your search.
+      {!searchLocation && (
+        <p className="mb-3 text-sm text-[#697586]">
+          Showing recent sold homes from all locations. Enter an address to find a specific property.
         </p>
       )}
 
-      {totalHomesForSale > 0 && (
-        <p className="text-lg font-bold text-gray-600 sm:mb-2 mb-4 sm:mt-0 mt-0">
-          {totalHomesForSale.toLocaleString()}{" "}
-          {totalHomesForSale === 1 ? "Home" : "Homes"} for Sales in
-          <span className="text-red-600"> {searchLocation}</span>
-          {searchLocationCity ? ` in ${searchLocationCity}` : ""}
-        </p>
+      {loading && properties.length === 0 && <ListingSkeletonGrid />}
+
+      {properties.length === 0 && !loading && loadError && (
+        <ListingState
+          tone="error"
+          message="Check your connection and try again."
+          actionLabel="Try again"
+          onAction={() => fetchProperties(page)}
+        />
       )}
 
-      <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-2 mt-0 sm:mt-0">
+      {properties.length === 0 && !loading && !loadError && (
+        <ListingState
+          title="No properties found"
+          message="No sold homes match this address. Try another address or reset your filters."
+          actionLabel="Reset filters"
+          onAction={() => { setPropertyTypeFilter("Residential Freehold"); setAgeFilter("11-20"); setStatusFilter("Sold"); setTransactionTypeFilter("For Sale"); setBedFilter(""); setPriceRange({ min: "", max: "" }); }}
+        />
+      )}
+
+      <div className="listing-grid">
         {properties.map((property) => (
-          <div
+          <PropertyCard
             key={property.ListingKey}
-            className="bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow duration-300 overflow-hidden cursor-pointer border border-gray-200"
-            onClick={() => handlePropertyClick(property)}
-          >
-            {/* Property Image */}
-            <div className="w-full h-44 sm:h-52 md:h-56 relative">
-              {imageLoadingStates[property.ListingKey] && (
-                <div className="absolute inset-0 bg-gray-200 animate-pulse"></div>
-              )}
-
-              {mediaData[property.ListingKey]?.[0]?.MediaURL ? (
-                <img
-                  src={mediaData[property.ListingKey][0].MediaURL}
-                  alt={`Property at ${property.UnparsedAddress}`}
-                  className={`w-full h-full object-cover rounded-t-lg ${
-                    imageLoadingStates[property.ListingKey]
-                      ? "opacity-0"
-                      : "opacity-100"
-                  } transition-opacity duration-300`}
-                  onLoad={() => handleImageLoad(property.ListingKey)}
-                  onError={() => handleImageError(property.ListingKey)}
-                  loading="lazy"
-                />
-              ) : (
-                <div className="w-full h-full bg-gray-100 flex items-center justify-center rounded-t-lg">
-                  <div className="text-gray-400 text-xs sm:text-sm">
-                    No Image Available
-                  </div>
-                </div>
-              )}
-
-              {/* Timestamp and Property Type */}
-              <div className="absolute bottom-2 left-2 flex items-center gap-2">
-                <span className="bg-gray-900 text-nowrap text-white text-[7px] px-2 py-0.5 rounded-full font-medium">
-                  {/* {property.PropertyType?.startsWith("Residential")
-                    ? "For Sale"
-                    : property.PropertyType || "N/A"} */}
-
-                  {property.PropertySubType || "N/A"}
-                </span>
-                <TimeDisplay timestamp={property.ModificationTimestamp} />
-              </div>
-            </div>
-
-            {/* Property Details */}
-            <div className="p-3 sm:p-4 space-y-2">
-              <h3 className="text-lg sm:text-xl font-semibold text-black">
-                {property.ListPrice
-                  ? `$${property.ListPrice.toLocaleString()}`
-                  : "Price on Request"}
-              </h3>
-
-              <p className="text-xs sm:text-sm text-gray-700">
-                {property.BedroomsTotal || 1} Bed &bull;{" "}
-                {property.BathroomsTotalInteger || 1} Bath &bull;{" "}
-                {/* {property.LivingArea
-                  ? `${property.LivingArea} Sqft.`
-                  : "Size N/A"} */}
-              </p>
-
-              <p className="text-xs sm:text-sm text-gray-500">
-                {property.UnparsedAddress}
-              </p>
-            </div>
-          </div>
+            property={property}
+            imageUrl={mediaData[property.ListingKey]?.[0]?.MediaURL}
+            imageLoading={Boolean(imageLoadingStates[property.ListingKey]) && !mediaDataCache.current[property.ListingKey]}
+            onClick={handlePropertyClick}
+            typeLabel={property.PropertySubType}
+            showCounty={false}
+            showArea={false}
+            afterPrice={<PropertyViewCount property={property} className="mt-0.5" />}
+          />
         ))}
       </div>
 
@@ -962,7 +779,7 @@ const AddressSpecficSearch = () => {
                 <h3 className="text-lg font-semibold">Photos</h3>
                 {allPropertyImages.length > 0 && (
                   <button
-                    className="text-orange-500 font-medium"
+                    className="text-[#397DCD] font-medium"
                     onClick={() => setShowAllPhotos(true)}
                   >
                     {allPropertyImages.length > 1
@@ -977,22 +794,21 @@ const AddressSpecficSearch = () => {
             <div className="w-full max-w-4xl mx-auto bg-white shadow-lg rounded-xl p-6">
               {/* Price & Location */}
               <h2 className="text-2xl font-bold my-4 text-gray-900">
-                {selectedProperty.ListPrice
-                  ? `$${selectedProperty.ListPrice.toLocaleString()}`
-                  : "Price on Request"}
+                <GatedPrice price={selectedProperty.ListPrice} property={selectedProperty} className="font-semibold text-black" />
               </h2>
+              <PropertyViewCount property={selectedProperty} size="md" className="mb-2" />
               <p className="text-sm sm:text-base md:text-lg text-gray-800 font-semibold flex items-center gap-1 sm:gap-2">
-                <FaMapMarkerAlt className="text-red-500" />
+                <FaMapMarkerAlt className="text-[#397DCD]" />
                 {selectedProperty.UnparsedAddress}
               </p>
 
               {/* Property Details Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-2 gap-3 text-gray-700 text-xs sm:text-sm md:text-base lg:text-lg mt-6">
                 <p className="flex items-center gap-1 sm:gap-2">
-                  <FaBed /> {selectedProperty.BedroomsTotal || 1} Bed
+                  <FaBed /> {listingBedrooms(selectedProperty)} Bed
                 </p>
                 <p className="flex items-center gap-1 sm:gap-2">
-                  <BathIcon /> {selectedProperty.BathroomsTotalInteger || 1}{" "}
+                  <BathIcon /> {listingBathrooms(selectedProperty)}{" "}
                   Bath
                 </p>
                 <p className="flex items-center gap-1 sm:gap-2">
@@ -1045,8 +861,8 @@ const AddressSpecficSearch = () => {
                 <button
                   className={`flex-1 py-3 text-sm sm:text-base transition-all duration-200 ${
                     activeTabListingHistory === "listing"
-                      ? "border-b-2 border-red-500 text-red-500 font-semibold"
-                      : "text-gray-600 hover:text-red-500"
+                      ? "border-b-2 border-[#397DCD] text-[#397DCD] font-semibold"
+                      : "text-gray-600 hover:text-[#397DCD]"
                   }`}
                   onClick={() => setActiveTabListingHistory("listing")}
                 >
@@ -1055,8 +871,8 @@ const AddressSpecficSearch = () => {
                 <button
                   className={`flex-1 py-3 text-sm sm:text-base transition-all duration-200 ${
                     activeTabListingHistory === "price"
-                      ? "border-b-2 border-red-500 text-red-500 font-semibold"
-                      : "text-gray-600 hover:text-red-500"
+                      ? "border-b-2 border-[#397DCD] text-[#397DCD] font-semibold"
+                      : "text-gray-600 hover:text-[#397DCD]"
                   }`}
                   onClick={() => setActiveTabListingHistory("price")}
                 >
@@ -1097,9 +913,7 @@ const AddressSpecficSearch = () => {
                                 {property.MlsStatus}
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-                                {property.ListPrice
-                                  ? `$${property.ListPrice.toLocaleString()}`
-                                  : "N/A"}
+                                <GatedPrice price={property.ListPrice} property={property} className="font-semibold text-black" />
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                                 {property.OriginalEntryTimestamp
@@ -1134,9 +948,7 @@ const AddressSpecficSearch = () => {
                             Price
                           </div>
                           <div className="text-gray-900 dark:text-gray-200 text-xs font-semibold">
-                            {property.ListPrice
-                              ? `$${property.ListPrice.toLocaleString()}`
-                              : "N/A"}
+                            <GatedPrice price={property.ListPrice} property={property} className="font-semibold text-black" />
                           </div>
 
                           <div className="text-gray-500 dark:text-gray-400 text-xs font-medium">
@@ -1165,10 +977,8 @@ const AddressSpecficSearch = () => {
                 <div className="mt-6">
                   <div className="p-6 bg-gray-100 rounded-lg text-center">
                     <p className="text-gray-500 text-sm">Previous Price</p>
-                    <p className="text-red-500 font-semibold text-lg">
-                      {selectedProperty.ListPrice
-                        ? `$${selectedProperty.ListPrice.toLocaleString()}`
-                        : "Price on Request"}
+                    <p className="text-[#397DCD] font-semibold text-lg">
+                      <GatedPrice price={selectedProperty.ListPrice} property={selectedProperty} className="font-semibold text-black" />
                     </p>
                   </div>
                 </div>
@@ -1184,7 +994,7 @@ const AddressSpecficSearch = () => {
                     key={tab}
                     className={`px-4 py-3 flex-1 text-center border-b-2 text-sm font-medium transition-colors duration-200 ${
                       activeTab === tab
-                        ? "border-red-600 text-red-600"
+                        ? "border-[#24558F] text-[#24558F]"
                         : "border-transparent text-gray-500 hover:text-gray-700"
                     }`}
                     onClick={() => setActiveTab(tab)}
@@ -1294,11 +1104,11 @@ const AddressSpecficSearch = () => {
                         },
                         {
                           label: "Bedrooms",
-                          value: selectedProperty.BedroomsTotal || 1,
+                          value: String(listingBedrooms(selectedProperty)),
                         },
                         {
                           label: "Bathrooms",
-                          value: selectedProperty.BathroomsTotalInteger,
+                          value: String(listingBathrooms(selectedProperty)),
                         },
                         {
                           label: "Basement Type",
@@ -1511,8 +1321,8 @@ const AddressSpecficSearch = () => {
               title="Property Location"
             ></iframe>
 
-            {/* Contact Form */}
-            <ContactForm />
+            {/* Interested */}
+            <InterestedButton property={selectedProperty} />
 
             {/* Mortgage Calculator */}
             <MortgageCalculator />
@@ -1585,7 +1395,7 @@ const AddressSpecficSearch = () => {
                     onClick={() => setCurrentFullScreenIndex(index)}
                     className={`flex-shrink-0 ${
                       index === currentFullScreenIndex
-                        ? "ring-2 ring-orange-500"
+                        ? "ring-2 ring-[#397DCD]"
                         : ""
                     }`}
                   >

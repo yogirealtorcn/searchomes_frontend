@@ -4,7 +4,7 @@ import { Swiper, SwiperSlide } from "swiper/react";
 import "swiper/css";
 import "swiper/css/pagination";
 import { Pagination } from "swiper/modules";
-import TorontoImage from "../../assets/torontoimg.JPG"
+import TorontoImage from "../../assets/torontoimg.JPG";
 
 const cities = [
   {
@@ -95,7 +95,6 @@ const cities = [
 
 const ResaleHomesSection = () => {
   const navigate = useNavigate();
-
   const handleRedirect = (cityName) => {
     const formattedCityName = cityName.split(",")[0];
     navigate(`/show/all?location=${formattedCityName}`);
@@ -146,7 +145,7 @@ const ResaleHomesSection = () => {
               {links.map((link, index) => (
                 <li
                   key={index}
-                  className="text-gray-500 text-[8px] hover:text-red-500 transition-colors"
+                  className="text-gray-500 text-[8px] hover:text-[#397DCD] transition-colors"
                 >
                   {link}
                 </li>
@@ -189,7 +188,7 @@ const ResaleHomesSection = () => {
                     {links.map((link, index) => (
                       <li
                         key={index}
-                        className="text-gray-500 text-[8px] hover:text-red-500 transition-colors"
+                        className="text-gray-500 text-[8px] hover:text-[#397DCD] transition-colors"
                       >
                         {link}
                       </li>

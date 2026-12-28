@@ -1,0 +1,112 @@
+.interest-toastify.Toastify__toast {
+  width: min(360px, calc(100vw - 32px));
+  min-height: 0;
+  margin-bottom: 0;
+  padding: 0;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(20, 35, 51, 0.12);
+  overflow: hidden;
+}
+.interest-toastify .Toastify__toast-body {
+  margin: 0;
+  padding: 0;
+}
+.interest-toastify .Toastify__progress-bar {
+  height: 3px;
+  background: #22c55e;
+}
+.interest-toastify .Toastify__progress-bar--error {
+  background: #ef4444;
+}
+.interest-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 16px;
+}
+.interest-toast-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 999px;
+}
+.interest-toast-icon.is-success {
+  background: #dcfce7;
+  color: #15803d;
+}
+.interest-toast-icon.is-error {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+.interest-toast-copy {
+  min-width: 0;
+  flex: 1;
+  padding-right: 8px;
+}
+.interest-toast-title {
+  margin: 0;
+  color: #142333;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.interest-toast-body {
+  margin: 4px 0 0;
+  color: #697586;
+  font-size: 13px;
+  line-height: 20px;
+}
+.interest-toast-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px -6px 0 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+}
+.interest-toast-dismiss:hover,
+.interest-toast-dismiss:focus-visible {
+  background: #f8fafc;
+  color: #334155;
+  outline: 2px solid #87bcff;
+  outline-offset: 1px;
+}
+.Toastify__toast-container--bottom-right {
+  z-index: 100000;
+}
+@media (min-width: 768px) {
+  .Toastify__toast-container--bottom-right {
+    right: max(24px, env(safe-area-inset-right));
+    bottom: max(24px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 767px) {
+  .Toastify__toast-container--bottom-right {
+    left: max(16px, env(safe-area-inset-left));
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(88px, calc(16px + env(safe-area-inset-bottom)));
+    width: auto;
+    transform: none;
+  }
+  .Toastify__toast-container--bottom-right .interest-toastify.Toastify__toast {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .interest-toastify.Toastify__toast,
+  .Toastify__toast-container--bottom-right .Toastify__toast {
+    animation: none !important;
+    transition: none !important;
+  }
+}

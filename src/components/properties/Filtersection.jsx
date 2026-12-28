@@ -1,5 +1,6 @@
 import { Home, IndianRupee, Filter } from "lucide-react";
 import { motion } from "framer-motion";
+import { useAuth } from "../../context/AuthContext";
 
 const propertyTypes = ["House", "Apartment", "Villa", "Office"];
 const availabilityTypes = ["Rent", "Buy", "Lease"];
@@ -11,6 +12,7 @@ const priceRanges = [
 ];
 
 const FilterSection = ({ filters, setFilters, onApplyFilters }) => {
+  const { hasAccess } = useAuth();
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFilters(prev => ({
@@ -84,30 +86,32 @@ const FilterSection = ({ filters, setFilters, onApplyFilters }) => {
           </div>
         </div>
 
-        {/* Price Range */}
-        <div className="filter-group">
-          <label className="filter-label">
-            <IndianRupee className="w-4 h-4 mr-2" />
-            Price Range
-          </label>
-          <div className="grid grid-cols-2 gap-2">
-            {priceRanges.map(({ min, max, label }) => (
-              <button
-                key={label}
-                onClick={() => handlePriceRangeChange(min, max)}
-                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all
-                  ${filters.priceRange[0] === min && filters.priceRange[1] === max
-                    ? "bg-blue-600 text-white"
-                    : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}
-              >
-                {label}
-              </button>
-            ))}
+        {hasAccess ? (
+          <div className="filter-group">
+            <label className="filter-label">
+              <IndianRupee className="w-4 h-4 mr-2" />
+              Price Range
+            </label>
+            <div className="grid grid-cols-1 gap-2">
+              {priceRanges.map((range) => (
+                <button
+                  key={range.label}
+                  type="button"
+                  onClick={() => handlePriceRangeChange(range.min, range.max)}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-all text-left
+                    ${
+                      filters.priceRange?.[0] === range.min &&
+                      filters.priceRange?.[1] === range.max
+                        ? "bg-blue-600 text-white"
+                        : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                    }`}
+                >
+                  {range.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-
-        {/* Rest of your existing filter groups */}
-        {/* ... */}
+        ) : null}
 
         <div className="flex space-x-4 mt-8">
           <button

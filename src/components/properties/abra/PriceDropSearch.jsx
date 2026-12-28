@@ -1,5 +1,8 @@
+import PropertyCard from "./PropertyCard";
+import { ListingSkeletonGrid, ListingState, ListingToolbar } from "../ListingResults";
+import { propertyPath } from "../../../utils/propertyUrl";
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate} from "react-router-dom";
 import {
   FaBed,
   FaBuilding,
@@ -20,16 +23,27 @@ import {
 } from "react-icons/fa";
 import { debounce } from "lodash";
 import MortgageCalculator from "./MortgageCalculator";
-import ContactForm from "../../contact/contactForm";
+import InterestedButton from "../InterestedButton";
 import { BathIcon } from "lucide-react";
-import TimeDisplay from "../../SmallComponent/TimeDisplay";
 import { API_BASE_URL } from "../../../config";
+import { authFetch } from "../../../utils/authFetch";
+import { trackPropertyClick } from "../../../utils/trackEvent";
+import { listingBathrooms, listingBedrooms } from "../../../utils/listingCounts";
+import GatedPrice from "../../../components/gated/GatedPrice";
+import PropertyViewCount from "../../SmallComponent/PropertyViewCount";
+import PriceRangeFilter, { appendPriceRangeFilter } from "../../../components/gated/PriceRangeFilter";
+import SearchResultsHeader from "../../SmallComponent/SearchResultsHeader";
+import { useAuth } from "../../../context/AuthContext";
 
 const PriceDropSearch = () => {
+  const { hasAccess, openSignup } = useAuth();
+  const navigate = useNavigate();
+  const [priceRange, setPriceRange] = useState({ min: "", max: "" });
   const [properties, setProperties] = useState([]);
   const [mediaData, setMediaData] = useState({});
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [selectedProperty, setSelectedProperty] = useState(null);
   const [propertyTypeFilter, setPropertyTypeFilter] = useState(
@@ -39,7 +53,7 @@ const PriceDropSearch = () => {
   const [statusFilter, setStatusFilter] = useState("Sold");
   const [transactionTypeFilter, setTransactionTypeFilter] =
     useState("For Sale");
-  // const [priceRange, setPriceRange] = useState({ min: "", max: "" });
+  //
   const [allPropertyImages, setAllPropertyImages] = useState([]);
   const [showAllPhotos, setShowAllPhotos] = useState(false);
   const [currentFullScreenIndex, setCurrentFullScreenIndex] = useState(0);
@@ -48,7 +62,6 @@ const PriceDropSearch = () => {
   const [activeTabListingHistory, setActiveTabListingHistory] =
     useState("listing");
   const [propertyRooms, setPropertyRooms] = useState([]);
-  const [showFilters, setShowFilters] = useState(false);
   const [imageLoadingStates, setImageLoadingStates] = useState({});
   const [prefetchedPage, setPrefetchedPage] = useState(null);
   const [listingHistory, setListingHistory] = useState([]);
@@ -62,19 +75,7 @@ const PriceDropSearch = () => {
   const [bedFilter, setBedFilter] = useState("");
   const [ageFilter, setAgeFilter] = useState("new");
 
-  const [priceRange, setPriceRange] = useState({
-    min: searchLocation?.toLowerCase().includes("toronto") ? 350000 : 500000,
-    max: "",
-  });
-
-  const token =
-    "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ2ZW5kb3IvdHJyZWIvODE0OSIsImF1ZCI6IkFtcFVzZXJzUHJkIiwicm9sZXMiOlsiQW1wVmVuZG9yIl0sImlzcyI6InByb2QuYW1wcmUuY2EiLCJleHAiOjI1MzQwMjMwMDc5OSwiaWF0IjoxNzQyNDg3MjI0LCJzdWJqZWN0VHlwZSI6InZlbmRvciIsInN1YmplY3RLZXkiOiI4MTQ5IiwianRpIjoiN2JmNTIzYzY5ZmEzYjliZiIsImN1c3RvbWVyTmFtZSI6InRycmViIn0.pdTKWIHU6PtOu6Qq1NHKJvgSU-yUEVrbqXSNmFG68RE";
-
   useEffect(() => {
-    setPriceRange((prev) => ({
-      ...prev,
-      min: searchLocation?.toLowerCase().includes("toronto") ? 350000 : 500000,
-    }));
   }, [searchLocation]);
 
   // Initialize image loading states when properties are fetched
@@ -124,9 +125,7 @@ const PriceDropSearch = () => {
     propertyTypeFilter,
     statusFilter,
     transactionTypeFilter,
-    priceRange,
-    bedFilter,
-  ]);
+        bedFilter, priceRange, hasAccess]);
 
   useEffect(() => {
     // Clean up duplicates when filters change
@@ -148,8 +147,7 @@ const PriceDropSearch = () => {
     propertyTypeFilter,
     statusFilter,
     transactionTypeFilter,
-    priceRange,
-    bedFilter,
+        bedFilter,
   ]);
 
   // Prefetch next page when current page is loaded
@@ -177,7 +175,7 @@ const PriceDropSearch = () => {
   }, [loading, hasMore]);
 
   const fetchProperties = async (pageNum, isPrefetch = false) => {
-    if (!isPrefetch) setLoading(true);
+    if (!isPrefetch) { setLoadError(false); setLoading(true); }
 
     try {
       // Fetch saved addresses from localStorage
@@ -196,11 +194,10 @@ const PriceDropSearch = () => {
           // Fetch using stored address first
           const addressUrl = `${API_BASE_URL}/api/proxy/Property?$filter=contains(UnparsedAddress, '${matchingAddress.value}') or contains(PostalCode, '${matchingAddress.value}') or contains(ListingKey, '${matchingAddress.value}')`;
 
-          const apiResponse = await fetch(addressUrl, {
+          const apiResponse = await authFetch(addressUrl, {
             method: "GET",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
             },
           });
 
@@ -266,6 +263,8 @@ const PriceDropSearch = () => {
      
 
       // Construct API request
+      appendPriceRangeFilter(filterParts, priceRange, hasAccess);
+
       const filterQuery =
         filterParts.length > 0 ? `&$filter=${filterParts.join(" and ")}` : "";
       const orderBy = "&$orderby=ModificationTimestamp desc";
@@ -273,11 +272,10 @@ const PriceDropSearch = () => {
         (pageNum - 1) * itemsPerPage
       }${filterQuery}${orderBy}`;
 
-      const response = await fetch(requestUrl, {
+      const response = await authFetch(requestUrl, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
         },
       });
 
@@ -303,7 +301,8 @@ const PriceDropSearch = () => {
         setHasMore(data.value.length === itemsPerPage);
       }
     } catch (error) {
-      console.error("Error fetching properties:", error);
+      if (!isPrefetch) setLoadError(true);
+        console.error("Error fetching properties:", error);
     } finally {
       if (!isPrefetch) setLoading(false);
     }
@@ -312,12 +311,10 @@ const PriceDropSearch = () => {
   const debouncedFetchProperties = useCallback(
     debounce((pageNum) => fetchProperties(pageNum), 300),
     [
-      token,
       searchLocation,
       propertyTypeFilter,
       statusFilter,
       transactionTypeFilter,
-      priceRange,
       ageFilter,
     ]
   );
@@ -343,13 +340,12 @@ const PriceDropSearch = () => {
     }));
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/proxy/Media?$filter=ResourceRecordKey eq '${listingKey}'`,
         {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -382,13 +378,12 @@ const PriceDropSearch = () => {
         return processMediaData(mediaDataCache.current[listingKey]);
       }
 
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/proxy/Media?$filter=ResourceRecordKey eq '${listingKey}'`,
         {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -431,13 +426,12 @@ const PriceDropSearch = () => {
 
   const fetchPropertyRooms = async (listingKey) => {
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/proxy/PropertyRooms?$filter=ListingKey eq '${listingKey}'`,
         {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -453,23 +447,23 @@ const PriceDropSearch = () => {
     }
   };
 
-  const handlePropertyClick = async (property) => {
-    setSelectedProperty(property);
-    const images = await fetchAllImagesForProperty(property.ListingKey);
-    setAllPropertyImages(images);
-    setCurrentFullScreenIndex(0);
-    await fetchPropertyRooms(property.ListingKey);
-    await fetchListingHistoryByAddress(property.UnparsedAddress);
-    await fetchHomesForSaleCount(property.UnparsedAddress);
+  
+  const handlePriceChange = (e, type) => {
+    const value = e.target.value;
+    setPriceRange((prev) => ({ ...prev, [type]: value }));
   };
 
-  const handleImageError = (listingKey) => {
-    setImageLoadingStates((prev) => ({
-      ...prev,
-      [listingKey]: false,
-    }));
-    // Optionally set a placeholder image in mediaData
+  const handlePropertyClick = (property) => {
+    if (!property?.ListingKey) return;
+    trackPropertyClick(property, { gated: !hasAccess });
+    if (!hasAccess) {
+      openSignup(property); // unlock form on listing page
+      return;
+    }
+    navigate(propertyPath(property));
   };
+
+  
 
   useEffect(() => {
     setPage(1);
@@ -479,24 +473,12 @@ const PriceDropSearch = () => {
     propertyTypeFilter,
     statusFilter,
     transactionTypeFilter,
-    priceRange,
-    bedFilter,
+        bedFilter,
   ]);
 
   useEffect(() => {
     debouncedFetchProperties(page);
   }, [page, debouncedFetchProperties]);
-
-  const handlePriceChange = (e, type) => {
-    const value =
-      e.target.value === ""
-        ? ""
-        : parseInt(e.target.value.replace(/,/g, "")) || 0;
-    setPriceRange((prev) => ({
-      ...prev,
-      [type]: value,
-    }));
-  };
 
   const fetchListingHistoryByAddress = async (address) => {
     try {
@@ -510,7 +492,7 @@ const PriceDropSearch = () => {
         .replace(/'/g, "''") // Escape single quotes for OData
         .replace(/[#]/g, ""); // Remove special characters that might cause issues
 
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/proxy/Property?$filter=contains(UnparsedAddress,'${encodeURIComponent(
           cleanedAddress
         )}')&$orderby=ModificationTimestamp desc`,
@@ -518,7 +500,6 @@ const PriceDropSearch = () => {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -561,11 +542,10 @@ const PriceDropSearch = () => {
         filterParts.length > 0 ? `&$filter=${filterParts.join(" and ")}` : "";
       const countUrl = `${API_BASE_URL}/api/proxy/Property?$count=true${filterQuery}`;
 
-      const response = await fetch(countUrl, {
+      const response = await authFetch(countUrl, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
         },
       });
 
@@ -598,144 +578,83 @@ const PriceDropSearch = () => {
     };
   };
 
-  const PropertyCardSkeleton = () => (
-    <div className="bg-white rounded-lg shadow-md overflow-hidden border border-gray-200 animate-pulse">
-      <div className="w-full h-40 sm:h-48 md:h-52 bg-gray-300"></div>
-      <div className="p-4 space-y-3">
-        <div className="h-4 bg-gray-300 rounded w-1/4"></div>
-        <div className="h-6 bg-gray-300 rounded w-3/4"></div>
-        <div className="h-4 bg-gray-300 rounded w-2/3"></div>
-        <div className="h-4 bg-gray-300 rounded w-1/2"></div>
-      </div>
-    </div>
-  );
+
+  const reducedListings = properties.filter((property) => property.PreviousListPrice);
 
   return (
-    <div className="p-6">
-      <div
-        className={`fixed inset-0 bg-black bg-opacity-50 z-40 transition-opacity duration-300 ${
-          showFilters ? "opacity-100" : "opacity-0 pointer-events-none"
-        }`}
-      ></div>
+    <div className="p-4 sm:p-6">
+      <ListingToolbar>
+        <SearchResultsHeader
+          count={(loadError && properties.length === 0) || (hasAccess && !loading && reducedListings.length === 0) ? null : totalHomesForSale || reducedListings.length}
+          loading={loading && properties.length === 0}
+          showLabel
+          listingLabel="Price reductions"
+          listingLabelSingular="Price reduction"
+          location={searchLocation}
+        />
+      </ListingToolbar>
 
-      {loading && properties.length === 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-6 mt-10 sm:mt-0">
-          {[...Array(10)].map((_, i) => (
-            <PropertyCardSkeleton key={i} />
-          ))}
-        </div>
+      {loading && properties.length === 0 && <ListingSkeletonGrid />}
+
+      {properties.length === 0 && !loading && loadError && (
+        <ListingState
+          tone="error"
+          message="Check your connection and try again."
+          actionLabel="Try again"
+          onAction={() => fetchProperties(1)}
+        />
       )}
 
-      {properties.length === 0 && !loading && (
-        <p className="text-center text-gray-500">
-          No properties found matching your search.
-        </p>
+      {reducedListings.length === 0 && properties.length > 0 && !loading && !loadError && !hasAccess ? (
+        <ListingState
+          title="Unlock to see price reductions"
+          message="Price changes are available after you unlock listing details."
+          actionLabel="Unlock listings"
+          onAction={() => openSignup(properties[0])}
+        />
+      ) : reducedListings.length === 0 && !loading && !loadError && (
+        <ListingState
+          title="No price reductions found"
+          message="Try another area or browse homes currently for sale."
+          actionLabel="Browse homes for sale"
+          actionTo="/sale/all"
+        />
       )}
 
-      {/* {totalHomesForSale > 0 && (
-        <p className="text-lg font-bold text-gray-600 sm:mb-2 mb-4 sm:mt-0 mt-0">
-          {totalHomesForSale.toLocaleString()}{" "}
-          {totalHomesForSale === 1 ? "Home" : "Homes"} for Sales in
-          <span className="text-red-600"> {searchLocation}</span>
-          {searchLocationCity ? ` in ${searchLocationCity}` : ""}
-        </p>
-      )} */}
-
-      <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-2 mt-0 sm:mt-0">
-        {properties
-          .filter((property) => property.PreviousListPrice) // Double check we only show price drop properties
-          .map((property) => (
-            <div
+      <div className="listing-grid">
+        {reducedListings.map((property) => {
+          const unlocked = hasAccess && property.listingAccess !== "gated";
+          const drop = unlocked ? calculatePriceDrop(property.ListPrice, property.PreviousListPrice) : null;
+          return (
+            <PropertyCard
               key={property.ListingKey}
-              className="bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow duration-300 overflow-hidden cursor-pointer border border-gray-200"
-              onClick={() => handlePropertyClick(property)}
-            >
-              {/* Property Image */}
-              <div className="w-full h-44 sm:h-52 md:h-56 relative">
-                {imageLoadingStates[property.ListingKey] && (
-                  <div className="absolute inset-0 bg-gray-200 animate-pulse"></div>
-                )}
-
-                {mediaData[property.ListingKey]?.[0]?.MediaURL ? (
-                  <img
-                    src={mediaData[property.ListingKey][0].MediaURL}
-                    alt="Property"
-                    className={`w-full h-full object-cover transition-opacity duration-300 ${
-                      imageLoadingStates[property.ListingKey]
-                        ? "opacity-90"
-                        : "opacity-100"
-                    }`}
-                    loading="lazy"
-                    onLoad={() => handleImageLoad(property.ListingKey)}
-                    onError={() => handleImageError(property.ListingKey)}
-                  />
-                ) : (
-                  <div className="w-full h-full bg-gray-100 flex items-center justify-center text-gray-400 text-xs sm:text-sm">
-                    {imageLoadingStates[property.ListingKey]
-                      ? "Loading..."
-                      : "No Image Available"}
+              property={property}
+              imageUrl={mediaData[property.ListingKey]?.[0]?.MediaURL}
+              imageLoading={Boolean(imageLoadingStates[property.ListingKey]) && !mediaDataCache.current[property.ListingKey]}
+              onClick={handlePropertyClick}
+              typeLabel={property.PropertySubType}
+              showCounty={false}
+              showArea={false}
+              priceExtra={
+                drop && drop.amount > 0 ? (
+                  <div className="mt-1 flex flex-col gap-1 text-sm">
+                    <p className="text-gray-500">
+                      Was <span className="line-through">${Number(property.PreviousListPrice).toLocaleString()}</span>
+                    </p>
+                    <p className="w-fit max-w-full rounded-md bg-red-50 px-2 py-0.5 font-medium text-red-700">
+                      Reduced by ${drop.amount.toLocaleString()} ({drop.percentage}%)
+                    </p>
                   </div>
-                )}
-
-                {/* Timestamp and Property Type */}
-                <div className="absolute bottom-2 left-2 flex items-center gap-2">
-                  <span className="bg-gray-900 text-nowrap text-white text-[7px] px-2 py-0.5 rounded-full font-medium">
-                    {/* {property.PropertyType?.startsWith("Residential")
-                    ? "For Sale"
-                    : property.PropertyType || "N/A"} */}
-
-                    {property.PropertySubType || "N/A"}
-                  </span>
-                  <TimeDisplay timestamp={property.ModificationTimestamp} />
-                </div>
-              </div>
-
-              {/* Property Details */}
-              <div className="p-3 sm:p-4 space-y-2">
-                <div className="flex flex-col">
-                  <h3 className="text-lg sm:text-xl font-semibold text-black">
-                    {property.ListPrice
-                      ? `$${property.ListPrice.toLocaleString()}`
-                      : "Price on Request"}
-                  </h3>
-
-                  {/* Add price drop information here */}
-                  {property.PreviousListPrice && property.ListPrice && (
-                    <div className="flex items-center gap-2 mt-1">
-                      <span className="text-[10px] sm:text-sm text-red-600 font-medium bg-red-100 px-1 py-0.1 rounded-full">
-                        {
-                          calculatePriceDrop(
-                            property.ListPrice,
-                            property.PreviousListPrice
-                          ).percentage
-                        }
-                        % Drop
-                      </span>
-                      <span className="text-[10px] sm:text-sm text-gray-500 line-through">
-                        ${property.PreviousListPrice.toLocaleString()}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                <p className="text-xs sm:text-sm text-gray-700">
-                  {property.BedroomsTotal || 1} Bed &bull;{" "}
-                  {property.BathroomsTotalInteger || 1} Bath &bull;{" "}
-                  {/* {property.LivingArea
-                    ? `${property.LivingArea.toLocaleString()} Sqft`
-                    : "Size N/A"} */}
-                </p>
-
-                <p className="text-xs sm:text-sm text-gray-500">
-                  {property.UnparsedAddress}
-                </p>
-              </div>
-            </div>
-          ))}
+                ) : null
+              }
+              afterPrice={<PropertyViewCount property={property} className="mt-0.5" />}
+            />
+          );
+        })}
       </div>
       {loading && properties.length > 0 && (
         <div className="flex justify-center my-8">
-          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-orange-500"></div>
+          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#397DCD]"></div>
         </div>
       )}
 
@@ -802,7 +721,7 @@ const PriceDropSearch = () => {
                 <h3 className="text-lg font-semibold">Photos</h3>
                 {allPropertyImages.length > 0 && (
                   <button
-                    className="text-orange-500 font-medium"
+                    className="text-[#397DCD] font-medium"
                     onClick={() => setShowAllPhotos(true)}
                   >
                     {allPropertyImages.length > 1
@@ -817,22 +736,21 @@ const PriceDropSearch = () => {
             <div className="w-full max-w-4xl mx-auto bg-white shadow-lg rounded-xl p-6">
               {/* Price & Location */}
               <h2 className="text-2xl font-bold my-4 text-gray-900">
-                {selectedProperty.ListPrice
-                  ? `$${selectedProperty.ListPrice.toLocaleString()}`
-                  : "Price on Request"}
+                <GatedPrice price={selectedProperty.ListPrice} property={selectedProperty} className="font-semibold text-black" />
               </h2>
+              <PropertyViewCount property={selectedProperty} size="md" className="mb-2" />
               <p className="text-sm sm:text-base md:text-lg text-gray-800 font-semibold flex items-center gap-1 sm:gap-2">
-                <FaMapMarkerAlt className="text-red-500" />
+                <FaMapMarkerAlt className="text-[#397DCD]" />
                 {selectedProperty.UnparsedAddress}
               </p>
 
               {/* Property Details Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-2 gap-3 text-gray-700 text-xs sm:text-sm md:text-base lg:text-lg mt-6">
                 <p className="flex items-center gap-1 sm:gap-2">
-                  <FaBed /> {selectedProperty.BedroomsTotal || 1} Bed
+                  <FaBed /> {listingBedrooms(selectedProperty)} Bed
                 </p>
                 <p className="flex items-center gap-1 sm:gap-2">
-                  <BathIcon /> {selectedProperty.BathroomsTotalInteger || 1}{" "}
+                  <BathIcon /> {listingBathrooms(selectedProperty)}{" "}
                   Bath
                 </p>
                 <p className="flex items-center gap-1 sm:gap-2">
@@ -885,8 +803,8 @@ const PriceDropSearch = () => {
                 <button
                   className={`flex-1 py-3 text-sm sm:text-base transition-all duration-200 ${
                     activeTabListingHistory === "listing"
-                      ? "border-b-2 border-red-500 text-red-500 font-semibold"
-                      : "text-gray-600 hover:text-red-500"
+                      ? "border-b-2 border-[#397DCD] text-[#397DCD] font-semibold"
+                      : "text-gray-600 hover:text-[#397DCD]"
                   }`}
                   onClick={() => setActiveTabListingHistory("listing")}
                 >
@@ -895,8 +813,8 @@ const PriceDropSearch = () => {
                 <button
                   className={`flex-1 py-3 text-sm sm:text-base transition-all duration-200 ${
                     activeTabListingHistory === "price"
-                      ? "border-b-2 border-red-500 text-red-500 font-semibold"
-                      : "text-gray-600 hover:text-red-500"
+                      ? "border-b-2 border-[#397DCD] text-[#397DCD] font-semibold"
+                      : "text-gray-600 hover:text-[#397DCD]"
                   }`}
                   onClick={() => setActiveTabListingHistory("price")}
                 >
@@ -937,9 +855,7 @@ const PriceDropSearch = () => {
                                 {property.MlsStatus}
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-                                {property.ListPrice
-                                  ? `$${property.ListPrice.toLocaleString()}`
-                                  : "N/A"}
+                                <GatedPrice price={property.ListPrice} property={property} className="font-semibold text-black" />
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                                 {property.OriginalEntryTimestamp
@@ -974,9 +890,7 @@ const PriceDropSearch = () => {
                             Price
                           </div>
                           <div className="text-gray-900 dark:text-gray-200 text-xs font-semibold">
-                            {property.ListPrice
-                              ? `$${property.ListPrice.toLocaleString()}`
-                              : "N/A"}
+                            <GatedPrice price={property.ListPrice} property={property} className="font-semibold text-black" />
                           </div>
 
                           <div className="text-gray-500 dark:text-gray-400 text-xs font-medium">
@@ -1005,10 +919,8 @@ const PriceDropSearch = () => {
                 <div className="mt-6">
                   <div className="p-6 bg-gray-100 rounded-lg text-center">
                     <p className="text-gray-500 text-sm">Previous Price</p>
-                    <p className="text-red-500 font-semibold text-lg">
-                      {selectedProperty.ListPrice
-                        ? `$${selectedProperty.ListPrice.toLocaleString()}`
-                        : "Price on Request"}
+                    <p className="text-[#397DCD] font-semibold text-lg">
+                      <GatedPrice price={selectedProperty.ListPrice} property={selectedProperty} className="font-semibold text-black" />
                     </p>
                   </div>
                 </div>
@@ -1024,7 +936,7 @@ const PriceDropSearch = () => {
                     key={tab}
                     className={`px-4 py-3 flex-1 text-center border-b-2 text-sm font-medium transition-colors duration-200 ${
                       activeTab === tab
-                        ? "border-red-600 text-red-600"
+                        ? "border-[#24558F] text-[#24558F]"
                         : "border-transparent text-gray-500 hover:text-gray-700"
                     }`}
                     onClick={() => setActiveTab(tab)}
@@ -1134,11 +1046,11 @@ const PriceDropSearch = () => {
                         },
                         {
                           label: "Bedrooms",
-                          value: selectedProperty.BedroomsTotal || 1,
+                          value: String(listingBedrooms(selectedProperty)),
                         },
                         {
                           label: "Bathrooms",
-                          value: selectedProperty.BathroomsTotalInteger,
+                          value: String(listingBathrooms(selectedProperty)),
                         },
                         {
                           label: "Basement Type",
@@ -1351,8 +1263,8 @@ const PriceDropSearch = () => {
               title="Property Location"
             ></iframe>
 
-            {/* Contact Form */}
-            <ContactForm />
+            {/* Interested */}
+            <InterestedButton property={selectedProperty} />
 
             {/* Mortgage Calculator */}
             <MortgageCalculator />
@@ -1425,7 +1337,7 @@ const PriceDropSearch = () => {
                     onClick={() => setCurrentFullScreenIndex(index)}
                     className={`flex-shrink-0 ${
                       index === currentFullScreenIndex
-                        ? "ring-2 ring-orange-500"
+                        ? "ring-2 ring-[#397DCD]"
                         : ""
                     }`}
                   >

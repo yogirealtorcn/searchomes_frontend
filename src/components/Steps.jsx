@@ -6,7 +6,7 @@ function Step({ icon: Icon, title, description, stepNumber }) {
   return (
     <div className="relative flex flex-col items-center text-center">
       <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4 relative">
-        <Icon className="h-8 w-8 text-orange-300" />
+        <Icon className="h-8 w-8 text-[#397DCD]" />
       </div>
       <h3 className="text-xl font-semibold text-gray-900 mb-2">{title}</h3>
       <p className="text-gray-600 max-w-xs">{description}</p>

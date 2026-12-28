@@ -5,7 +5,6 @@ import { API_BASE_URL } from "../../config";
 
 const RegionStats = () => {
   const navigate = useNavigate();
-  const token = "YOUR_AUTH_TOKEN"; // Replace with actual token
   const [stats, setStats] = useState({});
 
   const regions = [
@@ -153,74 +152,61 @@ const RegionStats = () => {
     fetchAllStats();
   }, []);
 
+  const cell = "flex min-h-11 w-full min-w-0 items-center hover:underline";
+
   return (
-    <>
-      <div className="text-center text-green-500 text-xs sm:text-sm font-medium tracking-wide mt-4">
+    <section aria-label="Regional market activity" className="px-4 pb-12 sm:px-6 md:pb-14">
+      <div className="text-center text-green-600 sm:text-green-500 text-xs sm:text-sm font-medium tracking-wide sm:mt-4">
         Powered by Searchhomes AI Technology
       </div>
-      <div className="mt-6 text-center text-green-600 font-semibold text-xs sm:text-sm tracking-wide px-4">
+      <h2 className="mt-2 sm:mt-6 text-center text-green-700 sm:text-green-600 font-semibold text-sm tracking-wide">
         MAXIMIZE YOUR VALUE BY PURCHASING AT LOWEST PRICE POINT
-      </div>
+      </h2>
 
-      <div className="bg-white max-w-4xl mx-auto mt-6 sm:mt-10 p-4 sm:p-6 rounded-xl shadow-md border border-gray-200">
+      <div role="table" aria-label="Homes sold and price drops by region" className="bg-white max-w-4xl mx-auto mt-4 sm:mt-10 p-2 sm:p-6 rounded-xl shadow-md border border-gray-200">
         {/* Header */}
-        <div className="grid grid-cols-3 text-[10px] sm:text-sm font-semibold bg-gray-100 rounded-md p-2 sm:p-4 text-gray-800 uppercase tracking-wider">
-          <div>Region</div>
-          <div className="text-green-600 text-center">Homes Sold</div>
-          <div className="text-red-500 text-right">Price Drop</div>
+        <div role="row" className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2 text-xs sm:text-sm font-semibold bg-gray-100 rounded-md px-2 py-3 sm:p-4 text-gray-800 uppercase tracking-wide sm:tracking-wider">
+          <div role="columnheader">Region</div>
+          <div role="columnheader" className="text-green-700 sm:text-green-600 text-center">Homes Sold</div>
+          <div role="columnheader" className="text-red-600 sm:text-red-500 text-right">Price Drop</div>
         </div>
 
         {/* Rows */}
-        {regions.map((item, index) => (
-          <div
-            key={item.region}
-            className={`grid grid-cols-3 text-[10px] sm:text-sm px-2 sm:px-4 py-3 sm:py-4 rounded-md ${
-              index % 2 === 0 ? "bg-white" : "bg-gray-50"
-            } hover:bg-gray-100 transition`}
-          >
+        {regions.map((item, index) => {
+          const soldPath = `/sold-home-search?location=${encodeURIComponent(item.region)}`;
+          const dropPath = `/price-drop-search?location=${encodeURIComponent(item.region)}`;
+          const sold = stats[item.region]?.sold;
+          const drop = stats[item.region]?.drop;
+          const pending = <span className="inline-block h-3 w-8 animate-pulse rounded bg-gray-200" aria-label="Loading" />;
+          return (
             <div
-              className="text-gray-900 font-medium cursor-pointer hover:underline"
-              onClick={() =>
-                navigate(
-                  `/sold-home-search?location=${encodeURIComponent(
-                    item.region
-                  )}`
-                )
-              }
+              role="row"
+              key={item.region}
+              className={`grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2 text-sm px-2 sm:px-4 sm:py-1 rounded-md tabular-nums ${
+                index % 2 === 0 ? "bg-white" : "bg-gray-50"
+              } hover:bg-gray-100 transition`}
             >
-              {item.region}
+              <div role="cell" className="min-w-0">
+                <button type="button" className={`${cell} text-left text-gray-900 font-medium`} onClick={() => navigate(soldPath)}>
+                  {item.region}
+                </button>
+              </div>
+              <div role="cell" className="min-w-0">
+                <button type="button" aria-label={`${item.region} homes sold: ${sold ?? "loading"}`} className={`${cell} justify-center font-semibold text-green-700`} onClick={() => navigate(soldPath)}>
+                  {sold ?? pending}
+                </button>
+              </div>
+              <div role="cell" className="min-w-0">
+                <button type="button" aria-label={`${item.region} price drops: ${drop ?? "loading"}`} className={`${cell} justify-end gap-1 text-red-600 font-semibold`} onClick={() => navigate(dropPath)}>
+                  <ArrowDownRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  {drop ?? pending}
+                </button>
+              </div>
             </div>
-
-            <div
-              className="text-center font-semibold text-green-700 cursor-pointer hover:underline"
-              onClick={() =>
-                navigate(
-                  `/sold-home-search?location=${encodeURIComponent(
-                    item.region
-                  )}`
-                )
-              }
-            >
-              {stats[item.region]?.sold ?? "Loading..."}
-            </div>
-
-            <div
-              className="flex justify-end items-center gap-1 text-red-600 font-semibold cursor-pointer hover:underline"
-              onClick={() =>
-                navigate(
-                  `/price-drop-search?location=${encodeURIComponent(
-                    item.region
-                  )}`
-                )
-              }
-            >
-              <ArrowDownRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              {stats[item.region]?.drop ?? "Loading..."}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
-    </>
+    </section>
   );
 };
 

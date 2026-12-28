@@ -10,16 +10,14 @@ const PrivacyPolicy = () => {
 
     }
   return (
-    <div className="max-w-5xl mx-auto md:mt-6 p-8 bg-white rounded-lg font-[Inter,sans-serif]">
-      <div className="flex items-center mb-4">
-        <h1 className="md:text-4xl text-xl font-bold">Privacy Policy</h1>
-      </div>
-      <h2 className="text-2xl mb-3">Introduction:</h2>
-      <p className="text-gray-700 mb-4">
+    <article className="legal-page">
+      <h1>Privacy Policy</h1>
+      <h2>Introduction:</h2>
+      <p>
         Searchomes Inc., and our affiliates and subsidiaries (<b>“Searchomes”, “us”, “we”, or “our”</b>) respect your privacy and are committed to protecting it by complying with this policy (this <b>“Policy”</b>).
       </p>
-      <p className="text-gray-700 mb-2">This Policy describes:</p>
-      <ul className="list-disc list-inside text-gray-700 space-y-2">
+      <p>This Policy describes:</p>
+      <ul>
         <li>
           How we collect, use, disclose, and protect the personal information of our customers and Website, Facebook, Instagram, Twitter etc. users (<b>“you”</b> or <b>“your”</b>);
         </li>
@@ -45,13 +43,13 @@ const PrivacyPolicy = () => {
           Our Website, Facebook, Instagram, Twitter etc., Mobile Apps or Assignment Platform may include links to third-party Website, Facebook, Instagram, Twitter etc.., plug-ins, services, social networks, or applications. Clicking on those links or enabling those connections may allow the third party to collect or share data about you. If you follow a link to a third-party Website, Facebook, Instagram, Twitter etc. or engage a third-party plugin, please note that these third parties have their own privacy policies and we do not accept any responsibility or liability for these policies. We do not control these third-party Website, Facebook, Instagram, Twitter etc., and we encourage you to read the privacy policy of every Website, Facebook, Instagram, Twitter etc. you visit. Please read this Policy carefully to understand our policies and practices for collecting, processing, storing and disclosing your information. If you do not agree with our policies and practices, your choice is not to use our Website, Facebook, Instagram, Twitter etc.
         </li>
       </ul>
-      <p className="text-gray-700 mt-6">
+      <p className="legal-meta">
         <strong>Last updated:</strong> 02/03/2024
       </p>
-      <button onClick={homeRedirect} className="mt-4 px-4 py-2 bg-[#FFBB9B] text-white rounded-lg transition-all">
+      <button type="button" onClick={homeRedirect} className="legal-home">
         Home
       </button>
-    </div>
+    </article>
   );
 };
 

@@ -18,7 +18,7 @@ const TrustedBuildersSection = () => {
       <div className="bg-white py-4">
         <h2 className="md:text-4xl text-sm md:font-bold font-semibold text-center mb-2">
           Become a part of Searchomes's Exclusive Network of{" "}
-          <span className="text-red-500"> Trusted Builders</span>
+          <span className="text-[#397DCD]"> Trusted Builders</span>
         </h2>
         <p className="text-center text-gray-500 mb-2 sm:text-xl text-[10px]">
           Collaborate closely with top Pre-Construction Homes and Condo

@@ -147,7 +147,7 @@ const PropertyDetails = () => {
         <div className="text-center">
           <p className="text-red-500 mb-4">{error}</p>
           <Link
-            to="/properties"
+            to="/sale/all"
             className="text-blue-600 hover:underline flex items-center justify-center"
           >
             <ArrowLeft className="w-4 h-4 mr-1" /> Back to Properties
@@ -167,7 +167,7 @@ const PropertyDetails = () => {
         {/* Navigation */}
         <nav className="flex items-center justify-between mb-8">
           <Link
-            to="/properties"
+            to="/sale/all"
             className="inline-flex items-center text-blue-600 hover:text-blue-700"
           >
             <ArrowLeft className="w-4 h-4 mr-2" /> Back to Properties

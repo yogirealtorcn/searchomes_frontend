@@ -1,5 +1,8 @@
+import PropertyCard from "./PropertyCard";
+import { ListingSearchForm, ListingSkeletonGrid, ListingState, ListingToolbar } from "../ListingResults";
+import { propertyPath } from "../../../utils/propertyUrl";
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate} from "react-router-dom";
 import {
   FaBed,
   FaBuilding,
@@ -19,15 +22,26 @@ import {
   FaHome,
 } from "react-icons/fa";
 import MortgageCalculator from "./MortgageCalculator";
-import ContactForm from "../../contact/contactForm";
+import InterestedButton from "../InterestedButton";
 import { BathIcon } from "lucide-react";
-import TimeDisplay from "../../SmallComponent/TimeDisplay";
 import { API_BASE_URL } from "../../../config";
+import { authFetch } from "../../../utils/authFetch";
+import { trackPropertyClick } from "../../../utils/trackEvent";
+import { listingBathrooms, listingBedrooms } from "../../../utils/listingCounts";
+import GatedPrice from "../../../components/gated/GatedPrice";
+import PropertyViewCount from "../../SmallComponent/PropertyViewCount";
+import PriceRangeFilter, { appendPriceRangeFilter } from "../../../components/gated/PriceRangeFilter";
+import SearchResultsHeader from "../../SmallComponent/SearchResultsHeader";
+import { useAuth } from "../../../context/AuthContext";
 
 const SearchByLocation = () => {
+  const { hasAccess, openSignup } = useAuth();
+  const navigate = useNavigate();
+  const [priceRange, setPriceRange] = useState({ min: "", max: "" });
   const [properties, setProperties] = useState([]);
   const [mediaData, setMediaData] = useState({});
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [selectedProperty, setSelectedProperty] = useState(null);
   const [allPropertyImages, setAllPropertyImages] = useState([]);
   const [showAllPhotos, setShowAllPhotos] = useState(false);
@@ -44,9 +58,13 @@ const SearchByLocation = () => {
 
   const location = useLocation();
   const queryParams = new URLSearchParams(location.search);
-  const searchLocation = decodeURIComponent(queryParams.get("location") || "");
-
-  const token = "your-auth-token";
+  const rawLocation = queryParams.get("location") || "";
+  let searchLocation = rawLocation;
+  try {
+    searchLocation = decodeURIComponent(rawLocation);
+  } catch {
+    searchLocation = rawLocation;
+  }
 
   const normalizeAddress = (address) => {
     if (!address) return "";
@@ -114,16 +132,15 @@ const SearchByLocation = () => {
   };
 
   const fetchProperties = useCallback(async () => {
-    setLoading(true);
+    { setLoadError(false); setLoading(true); }
     try {
       if (!searchLocation) return;
 
       const exactMatchUrl = `${API_BASE_URL}/api/proxy/Property?$filter=contains(UnparsedAddress, '${searchLocation}')`;
-      const exactResponse = await fetch(exactMatchUrl, {
+      const exactResponse = await authFetch(exactMatchUrl, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
         },
       });
 
@@ -165,13 +182,12 @@ const SearchByLocation = () => {
       }
 
       const partialMatchPromises = wordCombinations.map((threeWordQuery) =>
-        fetch(
+        authFetch(
           `${API_BASE_URL}/api/proxy/Property?$filter=contains(UnparsedAddress, '${threeWordQuery}')`,
           {
             method: "GET",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
             },
           }
         )
@@ -198,16 +214,21 @@ const SearchByLocation = () => {
         finalResults.length > 0 ? finalResults : exactData.value || []
       );
     } catch (error) {
-      console.error("Error fetching properties:", error);
+      setLoadError(true);
+        console.error("Error fetching properties:", error);
       setProperties([]);
     } finally {
       setLoading(false);
     }
-  }, [searchLocation, token]);
+  }, [searchLocation]);
 
   useEffect(() => {
     if (searchLocation) {
       fetchProperties();
+    } else {
+      setProperties([]);
+      setLoadError(false);
+      setLoading(false);
     }
   }, [searchLocation, fetchProperties]);
 
@@ -264,13 +285,12 @@ const SearchByLocation = () => {
     }
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/proxy/Media?$filter=ResourceRecordKey eq '${listingKey}'`,
         {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -312,13 +332,12 @@ const SearchByLocation = () => {
         return processMediaData(mediaDataCache.current[listingKey]);
       }
 
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/proxy/Media?$filter=ResourceRecordKey eq '${listingKey}'`,
         {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -371,13 +390,12 @@ const SearchByLocation = () => {
 
   const fetchPropertyRooms = async (listingKey) => {
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/proxy/PropertyRooms?$filter=ListingKey eq '${listingKey}'`,
         {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -393,51 +411,33 @@ const SearchByLocation = () => {
     }
   };
 
-  const handlePropertyClick = async (property) => {
-    setSelectedProperty(property);
-    const images = await fetchAllImagesForProperty(property.ListingKey);
-    setAllPropertyImages(images);
-    setCurrentFullScreenIndex(0);
-    await fetchPropertyRooms(property.ListingKey);
-    await fetchListingHistoryByAddress(property.UnparsedAddress);
+  
+  const handlePriceChange = (e, type) => {
+    const value = e.target.value;
+    setPriceRange((prev) => ({ ...prev, [type]: value }));
   };
 
-  const handleImageLoad = (listingKey) => {
-    setImageLoadingStates((prev) => ({
-      ...prev,
-      [listingKey]: false,
-    }));
-    // Force update to ensure image is shown
-    setMediaData((prev) => ({ ...prev }));
+  const handlePropertyClick = (property) => {
+    if (!property?.ListingKey) return;
+    trackPropertyClick(property, { gated: !hasAccess });
+    if (!hasAccess) {
+      openSignup(property); // unlock form on listing page
+      return;
+    }
+    navigate(propertyPath(property));
   };
 
-  const handleImageError = (listingKey) => {
-    setImageLoadingStates((prev) => ({
-      ...prev,
-      [listingKey]: false,
-    }));
-    // Set placeholder image
-    setMediaData((prev) => ({
-      ...prev,
-      [listingKey]: [
-        {
-          MediaURL:
-            "https://via.placeholder.com/600x400?text=Image+Not+Available",
-          ShortDescription: "Placeholder image",
-        },
-      ],
-    }));
-  };
+  
+
 
   const fetchListingHistoryByAddress = async (address) => {
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/proxy/Property?$filter=contains(UnparsedAddress, '${address}')&$orderby=ModificationTimestamp desc`,
         {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -453,17 +453,6 @@ const SearchByLocation = () => {
     }
   };
 
-  const PropertyCardSkeleton = () => (
-    <div className="bg-white rounded-lg shadow-md overflow-hidden border border-gray-200 animate-pulse">
-      <div className="w-full h-40 sm:h-48 md:h-52 bg-gray-300"></div>
-      <div className="p-4 space-y-3">
-        <div className="h-4 bg-gray-300 rounded w-1/4"></div>
-        <div className="h-6 bg-gray-300 rounded w-3/4"></div>
-        <div className="h-4 bg-gray-300 rounded w-2/3"></div>
-        <div className="h-4 bg-gray-300 rounded w-1/2"></div>
-      </div>
-    </div>
-  );
 
   const isValidUrl = (url) => {
     try {
@@ -475,131 +464,80 @@ const SearchByLocation = () => {
   };
 
   return (
-    <div className="p-6">
+    <div className="p-4 sm:p-6">
       {loading && <div className="loading-seekbar"></div>}
 
-      {properties.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {properties.map((property) => (
-            <div
-              key={property.ListingKey}
-              ref={(el) => (propertyCardRefs.current[property.ListingKey] = el)}
-              className="bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow duration-300 overflow-hidden cursor-pointer border border-gray-200"
-              onClick={() => handlePropertyClick(property)}
-              data-listing-key={property.ListingKey}
-            >
-              <div className="w-full h-44 sm:h-52 md:h-56 relative">
-                {imageLoadingStates[property.ListingKey] && (
-                  <div className="absolute inset-0 bg-gray-200 animate-pulse rounded-t-lg"></div>
-                )}
+      <ListingSearchForm
+        value={searchLocation}
+        label="Search by location"
+        placeholder="City, neighbourhood or address"
+      />
 
-                {mediaData[property.ListingKey]?.[0]?.MediaURL &&
-                isValidUrl(mediaData[property.ListingKey][0].MediaURL) ? (
-                  <div className="relative w-full h-full">
-                    <img
-                      src={mediaData[property.ListingKey][0].MediaURL}
-                      alt={`Property at ${property.UnparsedAddress}`}
-                      className={`w-full h-full object-cover rounded-t-lg ${
-                        imageLoadingStates[property.ListingKey]
-                          ? "opacity-0"
-                          : "opacity-100"
-                      } transition-opacity duration-300`}
-                      loading="lazy"
-                      onLoad={() => handleImageLoad(property.ListingKey)}
-                      onError={() => handleImageError(property.ListingKey)}
-                    />
-
-                    {/* Navigation buttons */}
-                    {mediaData[property.ListingKey]?.length > 1 && (
-                      <>
-                        <button
-                          className="absolute left-2 top-1/2 transform -translate-y-1/2 bg-black bg-opacity-50 text-white p-1 rounded-full"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const currentImages =
-                              mediaData[property.ListingKey];
-                            const newIndex = currentImages.length - 1;
-                            setMediaData((prev) => ({
-                              ...prev,
-                              [property.ListingKey]: [
-                                ...currentImages.slice(1),
-                                currentImages[0],
-                              ],
-                            }));
-                          }}
-                        >
-                          <FaChevronLeft size={16} />
-                        </button>
-                        <button
-                          className="absolute right-2 top-1/2 transform -translate-y-1/2 bg-black bg-opacity-50 text-white p-1 rounded-full"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const currentImages =
-                              mediaData[property.ListingKey];
-                            setMediaData((prev) => ({
-                              ...prev,
-                              [property.ListingKey]: [
-                                ...currentImages.slice(1),
-                                currentImages[0],
-                              ],
-                            }));
-                          }}
-                        >
-                          <FaChevronRight size={16} />
-                        </button>
-                      </>
-                    )}
-
-                    {/* Image counter */}
-                  </div>
-                ) : (
-                  <div className="w-full h-full bg-gray-100 flex items-center justify-center rounded-t-lg">
-                    <div className="text-gray-400 text-xs sm:text-sm">
-                      No Image Available
-                    </div>
-                  </div>
-                )}
-
-                <div className="absolute bottom-2 left-2 flex items-center gap-2">
-                  <span className="bg-gray-900 text-nowrap text-white text-[7px] px-2 py-0.5 rounded-full font-medium">
-                    {property.PropertySubType || "N/A"}
-                  </span>
-                  <TimeDisplay timestamp={property.ModificationTimestamp} />
-                </div>
-              </div>
-
-              <div className="p-3 sm:p-4 space-y-2">
-                <h3 className="text-lg sm:text-xl font-semibold text-black">
-                  {property.ListPrice
-                    ? `$${property.ListPrice.toLocaleString()}`
-                    : "Price on Request"}
-                </h3>
-
-                <p className="text-xs sm:text-sm text-gray-700">
-                  {property.BedroomsTotal} Bed &bull;{" "}
-                  {property.BathroomsTotalInteger} Bath
-                </p>
-
-                <p className="text-xs sm:text-sm text-gray-500">
-                  {property.UnparsedAddress}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
+      {!searchLocation ? (
+        <ListingState
+          title="Where would you like to search?"
+          message="Enter a city, neighbourhood or street address to see matching homes."
+        />
       ) : (
-        !loading && (
-          <div className="text-center py-10">
-            <h3 className="text-lg font-medium text-gray-900">
-              No properties found matching "{searchLocation}"
-            </h3>
-            <p className="mt-2 text-gray-600">
-              We couldn't find any properties that match at least 3 words of
-              your search. Please try a different search or check the spelling.
-            </p>
-          </div>
-        )
+        <ListingToolbar>
+          <SearchResultsHeader
+            count={loadError ? null : properties.length}
+            loading={loading}
+            showLabel
+            listingLabel="Homes"
+            listingLabelSingular="Home"
+            location={searchLocation}
+          />
+        </ListingToolbar>
       )}
+
+      {searchLocation && loading && properties.length === 0 ? <ListingSkeletonGrid /> : null}
+
+      {searchLocation && properties.length > 0 ? (
+        <div className="listing-grid-related">
+          {properties.map((property) => {
+            const images = mediaData[property.ListingKey] || [];
+            const imageUrl = images[0]?.MediaURL && isValidUrl(images[0].MediaURL) ? images[0].MediaURL : "";
+            const multiple = images.length > 1;
+            return (
+              <PropertyCard
+                key={property.ListingKey}
+                ref={(el) => (propertyCardRefs.current[property.ListingKey] = el)}
+                property={property}
+                imageUrl={imageUrl}
+                imageLoading={Boolean(imageLoadingStates[property.ListingKey]) && !mediaDataCache.current[property.ListingKey]}
+                onClick={handlePropertyClick}
+                typeLabel={property.PropertySubType}
+                showCounty={false}
+                showArea={false}
+                afterPrice={<PropertyViewCount property={property} className="mt-0.5" />}
+                onPrevImage={multiple ? () => setMediaData((prev) => ({
+                  ...prev,
+                  [property.ListingKey]: [images[images.length - 1], ...images.slice(0, -1)],
+                })) : undefined}
+                onNextImage={multiple ? () => setMediaData((prev) => ({
+                  ...prev,
+                  [property.ListingKey]: [...images.slice(1), images[0]],
+                })) : undefined}
+              />
+            );
+          })}
+        </div>
+      ) : searchLocation && !loading ? (
+        loadError ? (
+          <ListingState
+            tone="error"
+            message="Check your connection and try again."
+            actionLabel="Try again"
+            onAction={fetchProperties}
+          />
+        ) : (
+          <ListingState
+            title={`No properties found for ${searchLocation}`}
+            message="Try a different location or check the spelling."
+          />
+        )
+      ) : null}
 
       {selectedProperty && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-[9999] mt-0">
@@ -661,21 +599,20 @@ const SearchByLocation = () => {
 
             <div className="w-full max-w-4xl mx-auto bg-white shadow-lg rounded-xl p-6">
               <h2 className="text-2xl font-bold my-4 text-gray-900">
-                {selectedProperty.ListPrice
-                  ? `$${selectedProperty.ListPrice.toLocaleString()}`
-                  : "Price on Request"}
+                <GatedPrice price={selectedProperty.ListPrice} property={selectedProperty} className="font-semibold text-black" />
               </h2>
+              <PropertyViewCount property={selectedProperty} size="md" className="mb-2" />
               <p className="text-sm sm:text-base md:text-lg text-gray-800 font-semibold flex items-center gap-1 sm:gap-2">
-                <FaMapMarkerAlt className="text-red-500" />
+                <FaMapMarkerAlt className="text-[#397DCD]" />
                 {selectedProperty.UnparsedAddress}
               </p>
 
               <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-2 gap-3 text-gray-700 text-xs sm:text-sm md:text-base lg:text-lg mt-6">
                 <p className="flex items-center gap-1 sm:gap-2">
-                  <FaBed /> {selectedProperty.BedroomsTotal || 1} Bed
+                  <FaBed /> {listingBedrooms(selectedProperty)} Bed
                 </p>
                 <p className="flex items-center gap-1 sm:gap-2">
-                  <BathIcon /> {selectedProperty.BathroomsTotalInteger || 1}{" "}
+                  <BathIcon /> {listingBathrooms(selectedProperty)}{" "}
                   Bath
                 </p>
                 <p className="flex items-center gap-1 sm:gap-2">
@@ -726,8 +663,8 @@ const SearchByLocation = () => {
                 <button
                   className={`flex-1 py-3 text-sm sm:text-base transition-all duration-200 ${
                     activeTabListingHistory === "listing"
-                      ? "border-b-2 border-red-500 text-red-500 font-semibold"
-                      : "text-gray-600 hover:text-red-500"
+                      ? "border-b-2 border-[#397DCD] text-[#397DCD] font-semibold"
+                      : "text-gray-600 hover:text-[#397DCD]"
                   }`}
                   onClick={() => setActiveTabListingHistory("listing")}
                 >
@@ -736,8 +673,8 @@ const SearchByLocation = () => {
                 <button
                   className={`flex-1 py-3 text-sm sm:text-base transition-all duration-200 ${
                     activeTabListingHistory === "price"
-                      ? "border-b-2 border-red-500 text-red-500 font-semibold"
-                      : "text-gray-600 hover:text-red-500"
+                      ? "border-b-2 border-[#397DCD] text-[#397DCD] font-semibold"
+                      : "text-gray-600 hover:text-[#397DCD]"
                   }`}
                   onClick={() => setActiveTabListingHistory("price")}
                 >
@@ -776,9 +713,7 @@ const SearchByLocation = () => {
                                 {property.MlsStatus}
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-                                {property.ListPrice
-                                  ? `$${property.ListPrice.toLocaleString()}`
-                                  : "N/A"}
+                                <GatedPrice price={property.ListPrice} property={property} className="font-semibold text-black" />
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                                 {property.OriginalEntryTimestamp
@@ -812,9 +747,7 @@ const SearchByLocation = () => {
                             Price
                           </div>
                           <div className="text-gray-900 dark:text-gray-200 text-xs font-semibold">
-                            {property.ListPrice
-                              ? `$${property.ListPrice.toLocaleString()}`
-                              : "N/A"}
+                            <GatedPrice price={property.ListPrice} property={property} className="font-semibold text-black" />
                           </div>
 
                           <div className="text-gray-500 dark:text-gray-400 text-xs font-medium">
@@ -842,10 +775,8 @@ const SearchByLocation = () => {
                 <div className="mt-6">
                   <div className="p-6 bg-gray-100 rounded-lg text-center">
                     <p className="text-gray-500 text-sm">Previous Price</p>
-                    <p className="text-red-500 font-semibold text-lg">
-                      {selectedProperty.ListPrice
-                        ? `$${selectedProperty.ListPrice.toLocaleString()}`
-                        : "Price on Request"}
+                    <p className="text-[#397DCD] font-semibold text-lg">
+                      <GatedPrice price={selectedProperty.ListPrice} property={selectedProperty} className="font-semibold text-black" />
                     </p>
                   </div>
                 </div>
@@ -859,7 +790,7 @@ const SearchByLocation = () => {
                     key={tab}
                     className={`px-4 py-3 flex-1 text-center border-b-2 text-sm font-medium transition-colors duration-200 ${
                       activeTab === tab
-                        ? "border-red-600 text-red-600"
+                        ? "border-[#24558F] text-[#24558F]"
                         : "border-transparent text-gray-500 hover:text-gray-700"
                     }`}
                     onClick={() => setActiveTab(tab)}
@@ -966,11 +897,11 @@ const SearchByLocation = () => {
                         },
                         {
                           label: "Bedrooms",
-                          value: selectedProperty.BedroomsTotal || 1,
+                          value: String(listingBedrooms(selectedProperty)),
                         },
                         {
                           label: "Bathrooms",
-                          value: selectedProperty.BathroomsTotalInteger,
+                          value: String(listingBathrooms(selectedProperty)),
                         },
                         {
                           label: "Basement Type",
@@ -1181,7 +1112,7 @@ const SearchByLocation = () => {
               title="Property Location"
             ></iframe>
 
-            <ContactForm />
+            <InterestedButton property={selectedProperty} />
 
             <MortgageCalculator />
           </div>

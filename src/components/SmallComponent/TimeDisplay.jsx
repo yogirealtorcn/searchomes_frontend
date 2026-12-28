@@ -36,7 +36,7 @@ const TimeDisplay = ({ timestamp }) => {
   }, [timestamp]);
 
   return (
-    <span className="bg-gray-900 text-[8px] text-white px-2 py-0.5 rounded-full font-medium">
+    <span className="listing-badge">
       {timeAgo}
     </span>
   );

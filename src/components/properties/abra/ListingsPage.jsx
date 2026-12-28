@@ -1,5 +1,8 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { useLocation } from "react-router-dom";
+import PropertyCard from "./PropertyCard";
+import { FilterDrawer, ListingPagination, ListingSkeletonGrid, ListingState, ListingToolbar } from "../ListingResults";
+import { propertyPath } from "../../../utils/propertyUrl";
+import React, { useState, useEffect, useMemo, useRef } from "react";
+import { useLocation, useNavigate} from "react-router-dom";
 import {
   FaBed,
   FaBuilding,
@@ -18,34 +21,49 @@ import {
   FaTimes,
   FaHome,
 } from "react-icons/fa";
-import { debounce } from "lodash";
 import { BathIcon } from "lucide-react";
-import TimeDisplay from "../../SmallComponent/TimeDisplay";
 import { API_BASE_URL } from "../../../config";
+import { authFetch, getUserToken } from "../../../utils/authFetch";
+import InterestedButton from "../InterestedButton";
+import { trackPropertyClick } from "../../../utils/trackEvent";
+import GatedAddress from "../../../components/gated/GatedAddress";
+import GatedPrice from "../../../components/gated/GatedPrice";
+import PropertyViewCount from "../../SmallComponent/PropertyViewCount";
+import PriceRangeFilter, { appendPriceRangeFilter } from "../../../components/gated/PriceRangeFilter";
+import SearchResultsHeader from "../../SmallComponent/SearchResultsHeader";
+import { useClassificationBadges } from "../../../hooks/useClassificationBadges";
+import { useAuth } from "../../../context/AuthContext";
+import { useDebouncedValue, useFilteredPageLoad } from "../../../hooks/useAutoFilters";
+import { listingBathrooms, listingBedrooms } from "../../../utils/listingCounts";
 
 // Simple cache implementation
 const apiCache = new Map();
 
 const ListingPage = () => {
+  const { hasAccess, openSignup } = useAuth();
+  const navigate = useNavigate();
+  const [priceRange, setPriceRange] = useState({ min: "", max: "" });
+  const appliedPriceRange = useDebouncedValue(priceRange);
+  const latestRequest = useRef(0);
   const [properties, setProperties] = useState([]);
+  const [totalHomesForSale, setTotalHomesForSale] = useState(null);
   const [mediaData, setMediaData] = useState({});
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [selectedProperty, setSelectedProperty] = useState(null);
   const [propertyTypeFilter, setPropertyTypeFilter] = useState("Residential");
-  const [priceRange, setPriceRange] = useState({ min: 500000, max: "" });
   const [allPropertyImages, setAllPropertyImages] = useState([]);
   const [showAllPhotos, setShowAllPhotos] = useState(false);
   const [currentFullScreenIndex, setCurrentFullScreenIndex] = useState(0);
   const [activeTab, setActiveTab] = useState("Key Facts");
-  const itemsPerPage = 10;
+  const itemsPerPage = 25;
   const [activeTabListingHistory, setActiveTabListingHistory] =
     useState("listing");
   const [propertyRooms, setPropertyRooms] = useState([]);
   const [showFilters, setShowFilters] = useState(false);
   const [listingHistory, setListingHistory] = useState([]);
-  const [imageLoadingStates, setImageLoadingStates] = useState({});
   const [statusFilter, setStatusFilter] = useState("Active");
 
   const location = useLocation();
@@ -55,29 +73,25 @@ const ListingPage = () => {
   );
   const searchLocation = queryParams.get("location");
 
-  const token =
-    "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ2ZW5kb3IvdHJyZWIvODE0OSIsImF1ZCI6IkFtcFVzZXJzUHJkIiwicm9sZXMiOlsiQW1wVmVuZG9yIl0sImlzcyI6InByb2QuYW1wcmUuY2EiLCJleHAiOjI1MzQwMjMwMDc5OSwiaWF0IjoxNzQyNDg3MjI0LCJzdWJqZWN0VHlwZSI6InZlbmRvciIsInN1YmplY3RLZXkiOiI4MTQ5IiwianRpIjoiN2JmNTIzYzY5ZmEzYjliZiIsImN1c3RvbWVyTmFtZSI6InRycmViIn0.pdTKWIHU6PtOu6Qq1NHKJvgSU-yUEVrbqXSNmFG68RE";
-
-  // Debounced filter handler
-  const handleFilterChange = debounce(() => {
-    setPage(1);
-    fetchProperties(1);
-  }, 500);
+  const listingKeys = useMemo(
+    () => properties.map((p) => p.ListingKey).filter(Boolean),
+    [properties]
+  );
+  const classificationBadges = useClassificationBadges(listingKeys);
 
   useEffect(() => {
-    handleFilterChange();
-    return () => handleFilterChange.cancel();
-  }, [searchLocation, propertyTypeFilter, priceRange, handleFilterChange]);
+    apiCache.clear();
+  }, [hasAccess]);
 
   const fetchWithCache = async (url, options) => {
-    const cacheKey = `${url}-${JSON.stringify(options)}`;
+    const cacheKey = `${getUserToken()}:${url}-${JSON.stringify(options)}`;
 
     if (apiCache.has(cacheKey)) {
       return apiCache.get(cacheKey);
     }
 
     try {
-      const response = await fetch(url, options);
+      const response = await authFetch(url, options);
       if (!response.ok)
         throw new Error(`HTTP error! Status: ${response.status}`);
       const data = await response.json();
@@ -102,7 +116,6 @@ const ListingPage = () => {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -150,7 +163,6 @@ const ListingPage = () => {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -164,20 +176,27 @@ const ListingPage = () => {
     }
   };
 
-  const handlePropertyClick = async (property) => {
-    setSelectedProperty(property);
-    const [images] = await Promise.all([
-      fetchAllImagesForProperty(property.ListingKey),
-      fetchPropertyRooms(property.ListingKey),
-    ]);
-    setAllPropertyImages(images);
-    setCurrentFullScreenIndex(0);
-    await fetchListingHistoryByAddress(property.UnparsedAddress);
+  
+  const handlePriceChange = (e, type) => {
+    const value = e.target.value;
+    setPriceRange((prev) => ({ ...prev, [type]: value }));
   };
 
-  const fetchProperties = useCallback(
-    async (page) => {
-      setLoading(true);
+  const handlePropertyClick = (property) => {
+    if (!property?.ListingKey) return;
+    trackPropertyClick(property, { gated: !hasAccess });
+    if (!hasAccess) {
+      openSignup(property); // unlock form on listing page
+      return;
+    }
+    navigate(propertyPath(property));
+  };
+
+  
+  const fetchProperties = async (page) => {
+      const requestId = ++latestRequest.current;
+      const isStale = () => requestId !== latestRequest.current;
+      { setLoadError(false); setLoading(true); }
       try {
         let filterParts = [`TransactionType eq 'For Sale'`];
 
@@ -210,23 +229,37 @@ const ListingPage = () => {
           }
         }
 
-        if (priceRange.min !== "" || priceRange.max !== "") {
-          if (priceRange.min !== "" && priceRange.max !== "") {
-            filterParts.push(
-              `ListPrice ge ${priceRange.min} and ListPrice le ${priceRange.max}`
-            );
-          } else if (priceRange.min !== "") {
-            filterParts.push(`ListPrice ge ${priceRange.min}`);
-          } else if (priceRange.max !== "") {
-            filterParts.push(`ListPrice le ${priceRange.max}`);
-          }
-        }
+        appendPriceRangeFilter(filterParts, appliedPriceRange, hasAccess);
 
         const filter =
           filterParts.length > 0 ? `&$filter=${filterParts.join(" and ")}` : "";
         const cacheKey = `properties-${page}-${filter}`;
+        const countCacheKey = `count-${filter}`;
+
+        try {
+          let totalCount = apiCache.get(countCacheKey);
+          if (totalCount == null) {
+            const countResponse = await fetchWithCache(
+              `${API_BASE_URL}/api/proxy/Property?$count=true&$top=0${filter}`,
+              {
+                method: "GET",
+                headers: {
+                  "Content-Type": "application/json",
+                },
+              }
+            );
+            totalCount = Number(countResponse["@odata.count"]) || 0;
+            apiCache.set(countCacheKey, totalCount);
+          }
+          if (isStale()) return;
+          setTotalHomesForSale(totalCount);
+        } catch (countError) {
+          if (!isStale()) setTotalHomesForSale(null);
+          console.error("Error fetching total homes count:", countError);
+        }
 
         // Rest of the fetchProperties function remains the same...
+        if (isStale()) return;
         // Check cache first
         if (apiCache.has(cacheKey)) {
           const cachedData = apiCache.get(cacheKey);
@@ -245,16 +278,15 @@ const ListingPage = () => {
             method: "GET",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
             },
           }
         );
 
-        const propertyData = propertyResponse.value;
+        if (isStale()) return;
+        const propertyData = propertyResponse.value || [];
         setProperties(propertyData);
         setHasMore(propertyData.length === itemsPerPage);
 
-        // Fetch media in parallel
         const mediaRequests = propertyData.map((property) =>
           fetchWithCache(
             `${API_BASE_URL}/api/proxy/Media?$filter=ResourceRecordKey eq '${property.ListingKey}'`,
@@ -262,7 +294,6 @@ const ListingPage = () => {
               method: "GET",
               headers: {
                 "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`,
               },
             }
           ).then((mediaData) => ({
@@ -271,6 +302,7 @@ const ListingPage = () => {
         );
 
         const mediaResults = await Promise.all(mediaRequests);
+        if (isStale()) return;
         const mediaMap = mediaResults.reduce(
           (acc, curr) => ({ ...acc, ...curr }),
           {}
@@ -278,56 +310,47 @@ const ListingPage = () => {
 
         setMediaData(mediaMap);
 
-        // Cache the response
         apiCache.set(cacheKey, {
           properties: propertyData,
           mediaData: mediaMap,
           hasMore: propertyData.length === itemsPerPage,
         });
       } catch (error) {
+        if (!isStale()) setLoadError(true);
         console.error("Error fetching properties:", error);
       } finally {
-        setLoading(false);
+        if (!isStale()) setLoading(false);
       }
-    },
-    [
-      token,
+  };
+
+  useFilteredPageLoad({
+    page,
+    setPage,
+    filterKey: JSON.stringify([
       searchLocation,
       propertyTypeFilter,
-      priceRange,
-      itemsPerPage,
       statusFilter,
-    ] // Add statusFilter to dependencies
-  );
-
-  useEffect(() => {
-    fetchProperties(page);
-  }, [page, fetchProperties]);
+      appliedPriceRange,
+      hasAccess,
+    ]),
+    load: fetchProperties,
+  });
 
   // Scroll to top when page changes
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [page]);
 
-  const handlePriceChange = (e, type) => {
-    const value = e.target.value === "" ? "" : parseInt(e.target.value);
-    setPriceRange((prev) => ({
-      ...prev,
-      [type]: value,
-    }));
-  };
-
   // Fetch listing by address
 
   const fetchListingHistoryByAddress = async (address) => {
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/proxy/Property?$filter=contains(UnparsedAddress, '${address}')`,
         {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -345,10 +368,9 @@ const ListingPage = () => {
 
   // Lazy loaded components
   const MortgageCalculator = React.lazy(() => import("./MortgageCalculator"));
-  const ContactForm = React.lazy(() => import("../../contact/contactForm"));
 
   return (
-    <div className="p-6">
+    <div className="p-4 sm:p-6">
       {/* <h1 className="text-2xl font-bold mb-4">
         {searchLocation
           ? `Properties for sale matching "${searchLocation}"`
@@ -356,8 +378,8 @@ const ListingPage = () => {
       </h1> */}
 
       {/* Filter Section */}
-      <div className="md:flex hidden bg-white p-4 -mt-10 rounded-lg shadow-md mb-2">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="md:flex hidden bg-white p-4 -mt-2 rounded-lg shadow-md mb-2">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Property type
@@ -390,107 +412,20 @@ const ListingPage = () => {
             </select>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Price Range
-            </label>
-            <div className="flex gap-2">
-              <input
-                type="number"
-                placeholder="Min"
-                className="w-full p-2 border border-gray-300 rounded-md"
-                value={priceRange.min}
-                onChange={(e) => handlePriceChange(e, "min")}
-              />
-              <span className="flex items-center">-</span>
-              <input
-                type="number"
-                placeholder="Max"
-                className="w-full p-2 border border-gray-300 rounded-md"
-                value={priceRange.max}
-                onChange={(e) => handlePriceChange(e, "max")}
-              />
-            </div>
-          </div>
+          <PriceRangeFilter
+            priceRange={priceRange}
+            onChange={handlePriceChange}
+          />
 
-          <div className="flex items-end">
-            <button
-              className="w-full bg-orange-500 text-white p-2 rounded-md hover:bg-orange-600 transition-colors"
-              onClick={() => {
-                setPage(1);
-                fetchProperties(1);
-              }}
-            >
-              Apply Filters
-            </button>
-          </div>
         </div>
       </div>
 
-      {/* Mobile filter button */}
-      <div className="md:hidden fixed bottom-6 right-6 z-[99999]">
-        <button
-          onClick={() => setShowFilters(true)}
-          className="bg-orange-500 text-white p-4 rounded-full shadow-lg hover:bg-orange-600 transition-colors"
-        >
-          <svg
-            className="w-6 h-6"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
-            />
-          </svg>
-        </button>
-      </div>
-
-      {/* Filter Drawer */}
-      <div
-        className={`fixed inset-0 bg-black bg-opacity-50 z-40 transition-opacity duration-300 ${
-          showFilters ? "opacity-100" : "opacity-0 pointer-events-none"
-        }`}
-      >
-        <div
-          className={`absolute right-0 top-0 h-full w-4/5 max-w-sm bg-white shadow-xl transform transition-transform duration-300 ${
-            showFilters ? "translate-x-0" : "translate-x-full"
-          }`}
-        >
-          <div className="p-4 mt-24 h-full flex flex-col">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold">Filters</h2>
-              <button
-                onClick={() => setShowFilters(false)}
-                className="text-gray-500 hover:text-gray-700"
-              >
-                <svg
-                  className="w-6 h-6"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
-              </button>
-            </div>
-
-            <div className="flex-grow overflow-y-auto">
+      <FilterDrawer open={showFilters} onClose={() => setShowFilters(false)} subtitle="For Sale" onReset={() => { setPropertyTypeFilter("Residential"); setStatusFilter("Active"); setPriceRange({ min: "", max: "" }); }}>
               <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="listingspage-filter-1" className="block text-sm font-medium text-gray-700 mb-1">
                   Property Type
                 </label>
-                <select
+                <select id="listingspage-filter-1"
                   className="w-full p-2 border border-gray-300 rounded-md"
                   value={propertyTypeFilter}
                   onChange={(e) => setPropertyTypeFilter(e.target.value)}
@@ -502,10 +437,10 @@ const ListingPage = () => {
               </div>
 
               <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="listingspage-filter-2" className="block text-sm font-medium text-gray-700 mb-1">
                   Status
                 </label>
-                <select
+                <select id="listingspage-filter-2"
                   className="w-full p-2 border border-gray-300 rounded-md"
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
@@ -518,140 +453,61 @@ const ListingPage = () => {
                 </select>
               </div>
 
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Price Range
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="number"
-                    placeholder="Min (500,000)"
-                    className="w-full p-2 border border-gray-300 rounded-md"
-                    value={priceRange.min}
-                    onChange={(e) => handlePriceChange(e, "min")}
-                    min="500000"
-                    step="10000"
-                  />
-                  <span className="flex items-center">-</span>
-                  <input
-                    type="number"
-                    placeholder="Max"
-                    className="w-full p-2 border border-gray-300 rounded-md"
-                    value={priceRange.max}
-                    onChange={(e) => handlePriceChange(e, "max")}
-                    min={priceRange.min || "500000"}
-                    step="10000"
-                  />
-                </div>
-              </div>
-            </div>
+              <PriceRangeFilter
+                priceRange={priceRange}
+                onChange={handlePriceChange}
+                mobile
+              />
+      </FilterDrawer>
 
-            <div className="mt-auto pt-4 border-t">
-              <button
-                className="w-full bg-orange-500 text-white p-3 rounded-md hover:bg-orange-600 transition-colors"
-                onClick={() => {
-                  setPage(1);
-                  fetchProperties(1);
-                  setShowFilters(false);
-                }}
-              >
-                Apply Filters
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+      <ListingToolbar onOpenFilters={() => setShowFilters(true)} filtersOpen={showFilters}>
+        <SearchResultsHeader
+          count={loadError ? null : totalHomesForSale}
+          loading={loading && totalHomesForSale == null}
+          showLabel
+          location={searchLocation || ""}
+        />
+      </ListingToolbar>
 
-      {properties.length === 0 && !loading && (
-        <p className="text-center text-gray-500">
-          No properties found matching your search.
-        </p>
+      {loading && properties.length === 0 ? <ListingSkeletonGrid /> : null}
+      {!loading && loadError && properties.length === 0 ? (
+        <ListingState
+          tone="error"
+          message="Check your connection and try again."
+          actionLabel="Try again"
+          onAction={() => fetchProperties(page)}
+        />
+      ) : null}
+      {properties.length === 0 && !loading && !loadError && (
+        <ListingState
+          title="No homes for sale found"
+          message="No sale properties match your search."
+          actionLabel={propertyTypeFilter !== "Residential" || statusFilter !== "Active" || priceRange.min || priceRange.max ? "Reset filters" : undefined}
+          onAction={() => { setPropertyTypeFilter("Residential"); setStatusFilter("Active"); setPriceRange({ min: "", max: "" }); }}
+        />
       )}
 
-      <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-2 sm:mt-0">
+      <div className="listing-grid">
         {properties.map((property) => (
-          <div
+          <PropertyCard
             key={property.ListingKey}
-            className="bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow duration-300 overflow-hidden cursor-pointer border border-gray-200"
-            onClick={() => handlePropertyClick(property)}
-          >
-            {/* Property Image */}
-            <div className="w-full h-44 sm:h-52 md:h-56 relative">
-              {imageLoadingStates[property.ListingKey] && (
-                <div className="absolute inset-0 bg-gray-200 animate-pulse"></div>
-              )}
-
-              {mediaData[property.ListingKey]?.[0]?.MediaURL ? (
-                <img
-                  src={mediaData[property.ListingKey][0].MediaURL}
-                  alt="Property"
-                  className={`w-full h-full object-cover ${
-                    imageLoadingStates[property.ListingKey]
-                      ? "opacity-0"
-                      : "opacity-100"
-                  } transition-opacity duration-300`}
-                  loading="lazy"
-                  onLoad={() => handleImageLoad(property.ListingKey)}
-                  onError={() => handleImageError(property.ListingKey)}
-                />
-              ) : (
-                <div className="w-full h-full bg-gray-100 flex items-center justify-center text-gray-400 text-xs sm:text-sm">
-                  Loading Image
-                </div>
-              )}
-
-              {/* Timestamp and Property Type */}
-              <div className="absolute bottom-2 left-2 flex items-center gap-2">
-                {/* <span className="bg-gray-900 text-white text-[8px] px-2 py-0.5 rounded-full font-medium">
-                                {property.PropertyType?.startsWith("Residential")
-                                  ? "For Sale"
-                                  : property.PropertyType || "N/A"}
-                              </span> */}
-                <TimeDisplay timestamp={property.ModificationTimestamp} />
-              </div>
-            </div>
-
-            {/* Property Details */}
-            <div className="p-3 sm:p-4 space-y-2">
-              <h3 className="text-lg sm:text-xl font-semibold text-black">
-                {property.ListPrice
-                  ? `$${property.ListPrice.toLocaleString()}`
-                  : "Price on Request"}
-              </h3>
-
-              <p className="text-xs sm:text-sm text-gray-700">
-                {property.BedroomsTotal || 1} Bed &bull;{" "}
-                {property.BathroomsTotal || 1} Bath &bull;{" "}
-                {property.LivingArea
-                  ? `${property.LivingArea} Sqft.`
-                  : "Size N/A"}
-              </p>
-
-              <p className="text-xs sm:text-sm text-gray-500">
-                {property.UnparsedAddress}, {property.CountyOrParish}
-              </p>
-            </div>
-          </div>
+            property={property}
+            imageUrl={mediaData[property.ListingKey]?.[0]?.MediaURL}
+            imageLoading={loading && !mediaData[property.ListingKey]}
+            onClick={handlePropertyClick}
+            badge={classificationBadges[property.ListingKey]}
+          />
         ))}
       </div>
 
       {properties.length > 0 && (
-        <div className="flex justify-center mt-6 gap-4">
-          <button
-            className="px-4 py-2 bg-gray-300 text-gray-700 rounded-lg disabled:opacity-50"
-            onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
-            disabled={page === 1 || loading}
-          >
-            Previous
-          </button>
-          <button
-            className="px-4 py-2 bg-orange-400 text-white rounded-lg disabled:opacity-50"
-            onClick={() => setPage((prev) => prev + 1)}
-            disabled={!hasMore || loading}
-          >
-            Next
-          </button>
-        </div>
+        <ListingPagination
+          page={page}
+          hasMore={hasMore}
+          loading={loading}
+          onPrev={() => setPage((prev) => Math.max(prev - 1, 1))}
+          onNext={() => setPage((prev) => prev + 1)}
+        />
       )}
 
       {selectedProperty && (
@@ -716,7 +572,7 @@ const ListingPage = () => {
                 <h3 className="text-lg font-semibold">Photos</h3>
                 {allPropertyImages.length > 0 && (
                   <button
-                    className="text-orange-500 font-medium"
+                    className="text-[#397DCD] font-medium"
                     onClick={() => setShowAllPhotos(true)}
                   >
                     {allPropertyImages.length > 1
@@ -729,25 +585,23 @@ const ListingPage = () => {
 
             {/* Price & Location */}
             <h2 className="text-2xl font-bold my-4 text-gray-900">
-              {selectedProperty.ListPrice
-                ? `$${selectedProperty.ListPrice.toLocaleString()}`
-                : "Price on Request"}
+              <GatedPrice price={selectedProperty.ListPrice} property={selectedProperty} className="font-semibold text-black" />
             </h2>
+            <PropertyViewCount property={selectedProperty} size="md" className="mb-2" />
 
             {/* Property Details Grid */}
             <p className="text-sm sm:text-base md:text-lg text-gray-800 font-semibold flex items-center gap-1 sm:gap-2">
-              <FaMapMarkerAlt className="text-red-500" />
-              {selectedProperty.UnparsedAddress},{" "}
-              {selectedProperty.CountyOrParish} {selectedProperty.PostalCode}
+              <FaMapMarkerAlt className="text-[#397DCD]" />
+              <GatedAddress address={selectedProperty.UnparsedAddress} publicAddress={selectedProperty.publicAddress} county={selectedProperty.CountyOrParish} className="text-xs sm:text-sm text-gray-500" /> {selectedProperty.PostalCode}
             </p>
 
             {/* Property Details Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-2 gap-3 text-gray-700 text-xs sm:text-sm md:text-base lg:text-lg mt-6">
               <p className="flex items-center gap-1 sm:gap-2">
-                <FaBed /> {selectedProperty.BedroomsTotal || 1} Bed
+                <FaBed /> {listingBedrooms(selectedProperty)} Bed
               </p>
               <p className="flex items-center gap-1 sm:gap-2">
-                <BathIcon /> {selectedProperty.BathroomsTotalInteger || 1} Bath
+                <BathIcon /> {listingBathrooms(selectedProperty)} Bath
               </p>
               <p className="flex items-center gap-1 sm:gap-2">
                 <FaBuilding /> {selectedProperty.BoardPropertyType || "N/A"}
@@ -796,8 +650,8 @@ const ListingPage = () => {
                 <button
                   className={`flex-1 py-3 text-sm sm:text-base transition-all duration-200 ${
                     activeTabListingHistory === "listing"
-                      ? "border-b-2 border-red-500 text-red-500 font-semibold"
-                      : "text-gray-600 hover:text-red-500"
+                      ? "border-b-2 border-[#397DCD] text-[#397DCD] font-semibold"
+                      : "text-gray-600 hover:text-[#397DCD]"
                   }`}
                   onClick={() => setActiveTabListingHistory("listing")}
                 >
@@ -806,8 +660,8 @@ const ListingPage = () => {
                 <button
                   className={`flex-1 py-3 text-sm sm:text-base transition-all duration-200 ${
                     activeTabListingHistory === "price"
-                      ? "border-b-2 border-red-500 text-red-500 font-semibold"
-                      : "text-gray-600 hover:text-red-500"
+                      ? "border-b-2 border-[#397DCD] text-[#397DCD] font-semibold"
+                      : "text-gray-600 hover:text-[#397DCD]"
                   }`}
                   onClick={() => setActiveTabListingHistory("price")}
                 >
@@ -856,9 +710,7 @@ const ListingPage = () => {
                                   {property.MlsStatus}
                                 </td>
                                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-                                  {property.ListPrice
-                                    ? `$${property.ListPrice.toLocaleString()}`
-                                    : "N/A"}
+                                  <GatedPrice price={property.ListPrice} property={property} className="font-semibold text-black" />
                                 </td>
                                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                                   {property.OriginalEntryTimestamp
@@ -893,9 +745,7 @@ const ListingPage = () => {
                               Price
                             </div>
                             <div className="text-gray-900 dark:text-gray-200 text-xs font-semibold">
-                              {property.ListPrice
-                                ? `$${property.ListPrice.toLocaleString()}`
-                                : "N/A"}
+                              <GatedPrice price={property.ListPrice} property={property} className="font-semibold text-black" />
                             </div>
 
                             <div className="text-gray-500 dark:text-gray-400 text-xs font-medium">
@@ -924,10 +774,8 @@ const ListingPage = () => {
                 <div className="mt-6">
                   <div className="p-6 bg-gray-100 rounded-lg text-center">
                     <p className="text-gray-500 text-sm">Previous Price</p>
-                    <p className="text-red-500 font-semibold text-lg">
-                      {selectedProperty.ListPrice
-                        ? `$${selectedProperty.ListPrice.toLocaleString()}`
-                        : "Price on Request"}
+                    <p className="text-[#397DCD] font-semibold text-lg">
+                      <GatedPrice price={selectedProperty.ListPrice} property={selectedProperty} className="font-semibold text-black" />
                     </p>
                   </div>
                 </div>
@@ -942,7 +790,7 @@ const ListingPage = () => {
                     key={tab}
                     className={`px-4 py-3 flex-1 text-center border-b-2 text-sm font-medium transition-colors duration-200 ${
                       activeTab === tab
-                        ? "border-red-600 text-red-600"
+                        ? "border-[#24558F] text-[#24558F]"
                         : "border-transparent text-gray-500 hover:text-gray-700"
                     }`}
                     onClick={() => setActiveTab(tab)}
@@ -1052,11 +900,11 @@ const ListingPage = () => {
                         },
                         {
                           label: "Bedrooms",
-                          value: selectedProperty.BedroomsTotal || 1,
+                          value: String(listingBedrooms(selectedProperty)),
                         },
                         {
                           label: "Bathrooms",
-                          value: selectedProperty.BathroomsTotalInteger,
+                          value: String(listingBathrooms(selectedProperty)),
                         },
                         {
                           label: "Basement Type",
@@ -1268,9 +1116,7 @@ const ListingPage = () => {
               title="Property Location"
             ></iframe>
 
-            <React.Suspense fallback={<div>Loading contact form...</div>}>
-              <ContactForm />
-            </React.Suspense>
+            <InterestedButton property={selectedProperty} />
 
             <React.Suspense fallback={<div>Loading calculator...</div>}>
               <MortgageCalculator />
@@ -1344,7 +1190,7 @@ const ListingPage = () => {
                     onClick={() => setCurrentFullScreenIndex(index)}
                     className={`flex-shrink-0 ${
                       index === currentFullScreenIndex
-                        ? "ring-2 ring-orange-500"
+                        ? "ring-2 ring-[#397DCD]"
                         : ""
                     }`}
                   >

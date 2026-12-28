@@ -1,20 +1,19 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
-import { Menu, X, ChevronDown, LogOut } from "lucide-react";
-import logo from "../../assets/logotop (3).png";
-import { useAuth } from "../../context/AuthContext";
+import { Link, NavLink, useLocation } from "react-router-dom";
+import { Menu, X } from "lucide-react";
+import logo from "../../assets/searchomes-logo-small.svg";
 import PropTypes from "prop-types";
 import NavLinks from "./NavLinks";
 import { navLinks } from "./allNavLinks";
-import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
 
-const Navbar = ({ onLoginClick }) => {
+const Navbar = () => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const dropdownRef = useRef(null);
-  const { isLoggedIn, user, logout } = useAuth();
-  const navigate = useNavigate();
-  
+  const toggleRef = useRef(null);
+  const location = useLocation();
+  const { hasAccess, user } = useAuth();
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -31,113 +30,69 @@ const Navbar = ({ onLoginClick }) => {
     };
   }, [isDropdownOpen]);
 
-  const toggleDropdown = (menu) => {
-    setIsDropdownOpen(isDropdownOpen === menu ? null : menu);
-  };
   const toggleMobileMenu = () => setIsMobileMenuOpen(!isMobileMenuOpen);
 
-  const handleLogout = () => {
-    logout();
-    setIsDropdownOpen(false);
-  };
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+    setIsDropdownOpen(null);
+  }, [location.key]);
 
-  const handleLogin = () => {
-    navigate("/login"); 
-   
-  };
-
-  const getInitials = (name) => {
-    if (!name) return "U";
-    return name
-      .split(" ")
-      .map((word) => word[0])
-      .join("")
-      .toUpperCase();
-  };
+  useEffect(() => {
+    if (!isMobileMenuOpen) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key !== "Escape") return;
+      setIsMobileMenuOpen(false);
+      toggleRef.current?.focus();
+    };
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const onDesktop = (event) => {
+      if (event.matches) setIsMobileMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    desktop.addEventListener("change", onDesktop);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      desktop.removeEventListener("change", onDesktop);
+    };
+  }, [isMobileMenuOpen]);
 
   return (
-    <nav className="   border-gray-200  inset-x-0 top-0 z-50">
-      <div className="  px-4 sm:px-6 lg:px-8">
+    <nav aria-label="Main" className="relative z-30 pt-[env(safe-area-inset-top)]">
+      <div className="site-header-inner px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between ">
-          {/* Logo */}
           <Link to="/" className="flex items-center space-x-3">
-            <img src={logo} alt="logo" className="sm:w-24 w-20 h-22 sm:h-28 text-white" />
+            <img
+              src={logo}
+              alt="Searchomes home"
+              className="h-auto w-[64px] shrink-0 object-contain sm:w-[72px]"
+            />
+            <span aria-hidden="true" className="site-wordmark hidden text-xl font-bold tracking-tight text-[#142333]">
+              Searchomes
+            </span>
           </Link>
 
-          {/* Desktop Navigation */}
           <div className="hidden lg:flex items-center space-x-8">
             <NavLinks
               isDropdownOpen={isDropdownOpen}
-              toggleDropdown={toggleDropdown}
+              setDropdown={setIsDropdownOpen}
               dropdownRef={dropdownRef}
             />
 
-            {/* Auth Buttons */}
-            <div className="flex items-center space-x-4">
-              {isLoggedIn ? (
-                <div className="relative" ref={dropdownRef}>
-                  <button
-                    onClick={toggleDropdown}
-                    className="flex items-center space-x-3 focus:outline-none"
-                  >
-                    <div className="relative">
-                      <div className="w-10 h-10 rounded-full bg-[#FFBB9B] flex items-center justify-center text-white font-medium text-sm">
-                        {getInitials(user?.name)}
-                      </div>
-                      <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-400 border-2 border-white rounded-full"></div>
-                    </div>
-                    <ChevronDown
-                      className={`w-4 h-4 text-gray-600 transition-transform duration-200 ${
-                        isDropdownOpen ? "rotate-180" : ""
-                      }`}
-                    />
-                  </button>
-
-                  {/* Dropdown Menu */}
-                  {isDropdownOpen && (
-                    <div className="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-lg py-2 border border-gray-100">
-                      <div className="px-4 py-3 border-b border-gray-100">
-                        <p className="text-sm font-semibold text-gray-900">
-                          {user?.name}
-                        </p>
-                        {/* <p className="text-sm text-gray-500 truncate">
-                          {user?.email}
-                        </p> */}
-                      </div>
-                      <button
-                        onClick={handleLogout}
-                        className="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center space-x-2"
-                      >
-                        <LogOut className="w-4 h-4" />
-                        <span>Sign out</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="flex items-center space-x-4">
-                  <button
-                  onClick={handleLogin}
-                    className="   py-2 rounded-md font-medium text-gray-700 hover:text-orange-300"
-
-                  >
-                    Sign in
-                  </button>
-                  <Link
-                    to="/signup"
-                    className="bg-[#FFBB9B] hover:bg-orange-300  text-white px-4 py-2 rounded-lg hover:from-blue-700 hover:to-indigo-700 transition-all duration-200"
-                  >
-                    Join
-                  </Link>
-                </div>
-              )}
-            </div>
+            {hasAccess ? (
+              <span className="text-sm text-gray-600">
+                {user?.name || user?.email}
+              </span>
+            ) : null}
           </div>
 
-          {/* Mobile menu button */}
           <button
+            ref={toggleRef}
+            type="button"
+            aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={isMobileMenuOpen}
+            aria-controls="mobile-navigation"
             onClick={toggleMobileMenu}
-            className="lg:hidden rounded-lg p-2 hover:bg-gray-100 transition-colors"
+            className="-mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[#142333] transition-colors hover:bg-gray-100 lg:hidden"
           >
             {isMobileMenuOpen ? (
               <X className="w-6 h-6" />
@@ -148,15 +103,16 @@ const Navbar = ({ onLoginClick }) => {
         </div>
       </div>
 
-      {/* Mobile menu */}
       {isMobileMenuOpen && (
-        <div className="lg:hidden bg-white border-t border-gray-100">
-          <div className="px-2 pt-2 pb-3 space-y-1">
+        <div
+          id="mobile-navigation"
+          className="max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain border-y border-[#e4e9ef] bg-white pb-[env(safe-area-inset-bottom)] shadow-sm lg:hidden"
+        >
+          <div className="px-4 py-3 sm:px-6">
             <MobileNavLinks
               setMobileMenuOpen={setIsMobileMenuOpen}
-              isLoggedIn={isLoggedIn}
+              hasAccess={hasAccess}
               user={user}
-              handleLogout={handleLogout}
             />
           </div>
         </div>
@@ -165,80 +121,63 @@ const Navbar = ({ onLoginClick }) => {
   );
 };
 
-<NavLinks />;
+const mobileLinkClass = ({ isActive } = {}) =>
+  `flex min-h-11 items-center rounded-lg px-3 text-base font-medium transition-colors hover:bg-blue-50 hover:text-[#24558F] ${
+    isActive ? "bg-blue-50 text-[#24558F]" : "text-gray-700"
+  }`;
 
-const MobileNavLinks = ({
-  setMobileMenuOpen,
-  isLoggedIn,
-  user,
-  handleLogout,
-}) => (
-  <div className="flex flex-col space-y-4 px-4 py-2">
-    {/* Navigation Links */}
-    {navLinks.map(({ name, path }) => (
-      <Link
-        key={name}
-        to={path}
-        className="text-gray-700 hover:text-orange-300 transition-colors flex items-center space-x-2"
-        onClick={() => setMobileMenuOpen(false)}
-      >
-        {name}
-      </Link>
-    ))}
+const MobileNavLinks = ({ setMobileMenuOpen, hasAccess, user }) => {
+  const primary = navLinks.filter((link) => !link.dropdown);
+  const deals = navLinks.filter((link) => link.dropdown);
+  const close = () => setMobileMenuOpen(false);
+  return (
+    <div className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-1">
+        {primary.map(({ name, path }) => (
+          <li key={name}>
+            {/^https?:/.test(path) ? (
+              <Link to={path} className={mobileLinkClass()} onClick={close}>
+                {name}
+              </Link>
+            ) : (
+              <NavLink to={path} className={mobileLinkClass} onClick={close}>
+                {name}
+              </NavLink>
+            )}
+          </li>
+        ))}
+      </ul>
+      {deals.map(({ name, dropdown }) => (
+        <div key={name} role="group" aria-labelledby="mobile-deals-label" className="border-t border-[#e4e9ef] pt-3">
+          <p id="mobile-deals-label" className="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-[#697586]">
+            {name}
+          </p>
+          <ul className="flex flex-col gap-1">
+            {dropdown.map((item) => (
+              <li key={item.name}>
+                <NavLink to={item.path} className={mobileLinkClass} onClick={close}>
+                  {item.name}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
 
-    {/* Auth Buttons for Mobile */}
-    <div className="pt-4 border-t border-gray-100">
-      {isLoggedIn ? (
-        <div className="space-y-2">
-          <div className="flex items-center space-x-3 px-5 ">
-            <div className="w-8 h-8 rounded-full bg-[#FFBB9B] flex items-center justify-center text-white font-medium text-sm">
-              {user?.name ? user.name[0].toUpperCase() : "U"}
-            </div>
-            <div className="flex-1">
-              <p className="text-sm font-medium text-gray-900">{user?.name}</p>
-              <p className="text-xs text-gray-500 truncate">{user?.email}</p>
-            </div>
-          </div>
-          <button
-            onClick={() => {
-              handleLogout();
-              setMobileMenuOpen(false);
-            }}
-            className="w-full flex items-center space-x-2 px-2 py-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-          >
-            <LogOut className="w-4 h-4" />
-            <span>Sign out</span>
-          </button>
+      {hasAccess ? (
+        <div className="border-t border-[#e4e9ef] px-3 pt-3">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#697586]">Account</p>
+          <p className="mt-1 break-words text-sm text-gray-600 [overflow-wrap:anywhere]">
+            {user?.name || user?.email}
+          </p>
         </div>
-      ) : (
-        <div className="flex flex-col space-y-2">
-          <Link
-            to="/login"
-            onClick={() => setMobileMenuOpen(false)}
-            className="w-full px-4 py-2 text-center text-gray-700 hover:bg-gray-50 rounded-lg transition-colors"
-          >
-            Sign in
-          </Link>
-          <Link
-            to="/signup"
-            onClick={() => setMobileMenuOpen(false)}
-            className="w-full px-4 py-2 text-center bg-[#FFBB9B] transition-all"
-          >
-            Get started
-          </Link>
-        </div>
-      )}
+      ) : null}
     </div>
-  </div>
-);
+  );
+};
 
 Navbar.propTypes = {
-  isLoggedIn: PropTypes.bool,
-  user: PropTypes.object,
-  logout: PropTypes.func,
   setMobileMenuOpen: PropTypes.func,
-  handleLogout: PropTypes.func,
-  name: PropTypes.string,
 };
 
 export default Navbar;

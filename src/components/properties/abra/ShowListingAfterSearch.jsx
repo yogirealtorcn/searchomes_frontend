@@ -1,5 +1,8 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
-import { useLocation } from "react-router-dom";
+import PropertyCard from "./PropertyCard";
+import { FilterDrawer, ListingSearchForm, ListingSkeletonGrid, ListingState, ListingToolbar } from "../ListingResults";
+import { propertyPath } from "../../../utils/propertyUrl";
+import React, { useState, useEffect, useRef } from "react";
+import { useLocation, useNavigate} from "react-router-dom";
 import {
   FaBed,
   FaBuilding,
@@ -18,18 +21,31 @@ import {
   FaTimes,
   FaHome,
 } from "react-icons/fa";
-import { debounce } from "lodash";
 import MortgageCalculator from "./MortgageCalculator";
-import ContactForm from "../../contact/contactForm";
+import InterestedButton from "../InterestedButton";
 import { BathIcon } from "lucide-react";
-import TimeDisplay from "../../SmallComponent/TimeDisplay";
 import { API_BASE_URL } from "../../../config";
+import { authFetch } from "../../../utils/authFetch";
+import { trackPropertyClick } from "../../../utils/trackEvent";
+import { listingBathrooms, listingBedrooms } from "../../../utils/listingCounts";
+import GatedPrice from "../../../components/gated/GatedPrice";
+import PropertyViewCount from "../../SmallComponent/PropertyViewCount";
+import PriceRangeFilter, { appendPriceRangeFilter } from "../../../components/gated/PriceRangeFilter";
+import SearchResultsHeader from "../../SmallComponent/SearchResultsHeader";
+import { useAuth } from "../../../context/AuthContext";
+import { useDebouncedValue, useFilteredPageLoad } from "../../../hooks/useAutoFilters";
 
 const ShowListingAfterSearch = () => {
+  const { hasAccess, openSignup } = useAuth();
+  const navigate = useNavigate();
+  const [priceRange, setPriceRange] = useState({ min: "", max: "" });
+  const appliedPriceRange = useDebouncedValue(priceRange);
+  const latestRequest = useRef(0);
   const [properties, setProperties] = useState([]);
   const [mediaData, setMediaData] = useState({});
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [selectedProperty, setSelectedProperty] = useState(null);
   const [propertyTypeFilter, setPropertyTypeFilter] = useState(
@@ -39,7 +55,7 @@ const ShowListingAfterSearch = () => {
   const [statusFilter, setStatusFilter] = useState("New");
   const [transactionTypeFilter, setTransactionTypeFilter] =
     useState("For Sale");
-  // const [priceRange, setPriceRange] = useState({ min: "", max: "" });
+  //
   const [allPropertyImages, setAllPropertyImages] = useState([]);
   const [showAllPhotos, setShowAllPhotos] = useState(false);
   const [currentFullScreenIndex, setCurrentFullScreenIndex] = useState(0);
@@ -58,7 +74,7 @@ const ShowListingAfterSearch = () => {
   const queryParams = new URLSearchParams(location.search);
   const searchLocation = queryParams.get("location");
   const searchLocationCity = queryParams.get("city");
-  const [totalHomesForSale, setTotalHomesForSale] = useState(0);
+  const [totalHomesForSale, setTotalHomesForSale] = useState(null);
   const [bedFilter, setBedFilter] = useState("");
   const [ageFilter, setAgeFilter] = useState("new");
   const [bathFilter, setBathFilter] = useState("");
@@ -66,23 +82,11 @@ const ShowListingAfterSearch = () => {
   const [touchStart, setTouchStart] = useState(0);
   const [touchEnd, setTouchEnd] = useState(0);
 
-  const [priceRange, setPriceRange] = useState({
-    min: searchLocation?.toLowerCase().includes("toronto") ? 350000 : 500000,
-    max: "",
-  });
-
   const GEOCODE_API =
     "https://maps.googleapis.com/maps/api/geocode/json?address=";
   const GOOGLE_MAPS_API_KEY = "AIzaSyDlKnAJi9hC3r16lY5FXqm7_zHOQ760yHk";
 
-  const token =
-    "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ2ZW5kb3IvdHJyZWIvODE0OSIsImF1ZCI6IkFtcFVzZXJzUHJkIiwicm9sZXMiOlsiQW1wVmVuZG9yIl0sImlzcyI6InByb2QuYW1wcmUuY2EiLCJleHAiOjI1MzQwMjMwMDc5OSwiaWF0IjoxNzQyNDg3MjI0LCJzdWJqZWN0VHlwZSI6InZlbmRvciIsInN1YmplY3RLZXkiOiI4MTQ5IiwianRpIjoiN2JmNTIzYzY5ZmEzYjliZiIsImN1c3RvbWVyTmFtZSI6InRycmViIn0.pdTKWIHU6PtOu6Qq1NHKJvgSU-yUEVrbqXSNmFG68RE";
-
   useEffect(() => {
-    setPriceRange((prev) => ({
-      ...prev,
-      min: searchLocation?.toLowerCase().includes("toronto") ? 350000 : 500000,
-    }));
   }, [searchLocation]);
 
   // Initialize image loading states when properties are fetched
@@ -113,30 +117,6 @@ const ShowListingAfterSearch = () => {
     }
   }, [page, hasMore, loading]);
 
-  // Update the useEffect that handles property fetching
-  useEffect(() => {
-    const fetchInitialData = async () => {
-      await fetchProperties(1);
-      // After properties are loaded, fetch media for all properties on the page
-      if (properties.length > 0) {
-        properties.forEach((property) => {
-          if (!mediaData[property.ListingKey]) {
-            fetchMediaForProperty(property.ListingKey);
-          }
-        });
-      }
-    };
-    fetchInitialData();
-  }, [
-    searchLocation,
-    propertyTypeFilter,
-    statusFilter,
-    transactionTypeFilter,
-    priceRange,
-    bedFilter,
-    bathFilter,
-  ]);
-
   useEffect(() => {
     // Clean up duplicates when filters change
     setProperties((prev) => {
@@ -157,8 +137,7 @@ const ShowListingAfterSearch = () => {
     propertyTypeFilter,
     statusFilter,
     transactionTypeFilter,
-    priceRange,
-    bedFilter,
+        bedFilter,
   ]);
 
   // Prefetch next page when current page is loaded
@@ -186,7 +165,14 @@ const ShowListingAfterSearch = () => {
   }, [loading, hasMore]);
 
   const fetchProperties = async (pageNum, isPrefetch = false) => {
-    if (!isPrefetch) setLoading(true);
+    // A newer page load makes older loads and prefetches out of date.
+    if (!isPrefetch) latestRequest.current += 1;
+    const requestId = latestRequest.current;
+    const isStale = () => requestId !== latestRequest.current;
+    if (!isPrefetch) {
+      { setLoadError(false); setLoading(true); }
+      if (pageNum === 1) setTotalHomesForSale(null);
+    }
 
     try {
       // Fetch saved addresses from localStorage
@@ -203,13 +189,12 @@ const ShowListingAfterSearch = () => {
 
         if (matchingAddress) {
           // Fetch using stored address first
-          const addressUrl = `${API_BASE_URL}/api/proxy/Property?$filter=contains(UnparsedAddress, '${matchingAddress.value}') or contains(PostalCode, '${matchingAddress.value}') or contains(ListingKey, '${matchingAddress.value}')`;
+          const addressUrl = `${API_BASE_URL}/api/proxy/Property?$count=true&$filter=contains(UnparsedAddress, '${matchingAddress.value}') or contains(PostalCode, '${matchingAddress.value}') or contains(ListingKey, '${matchingAddress.value}')`;
 
-          const apiResponse = await fetch(addressUrl, {
+          const apiResponse = await authFetch(addressUrl, {
             method: "GET",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
             },
           });
 
@@ -217,8 +202,10 @@ const ShowListingAfterSearch = () => {
             throw new Error(`HTTP error! Status: ${apiResponse.status}`);
 
           const apiData = await apiResponse.json();
+          if (isStale()) return;
 
           if (!isPrefetch) {
+            setTotalHomesForSale(apiData["@odata.count"] ?? apiData.value?.length ?? 0);
             setProperties(apiData.value || []);
             setHasMore(false);
             window.scrollTo({ top: 0, behavior: "smooth" });
@@ -368,45 +355,21 @@ const ShowListingAfterSearch = () => {
           filterParts.push(`TransactionType eq '${transactionTypeFilter}'`);
         }
       }
-      // Apply price range filter
-      if (priceRange.min !== "" || priceRange.max !== "") {
-        let minPrice =
-          priceRange.min !== ""
-            ? parseInt(priceRange.min)
-            : searchLocation?.toLowerCase().includes("toronto")
-            ? 350000
-            : 500000;
-        let maxPrice =
-          priceRange.max !== ""
-            ? parseInt(priceRange.max)
-            : Number.MAX_SAFE_INTEGER;
-
-        minPrice = Math.max(minPrice, 0);
-
-        if (minPrice > 0 || maxPrice < Number.MAX_SAFE_INTEGER) {
-          filterParts.push(
-            `ListPrice ge ${minPrice}${
-              maxPrice < Number.MAX_SAFE_INTEGER
-                ? ` and ListPrice le ${maxPrice}`
-                : ""
-            }`
-          );
-        }
-      }
 
       // Construct API request
+      appendPriceRangeFilter(filterParts, appliedPriceRange, hasAccess);
+
       const filterQuery =
         filterParts.length > 0 ? `&$filter=${filterParts.join(" and ")}` : "";
       const orderBy = "&$orderby=ModificationTimestamp desc";
       const requestUrl = `${API_BASE_URL}/api/proxy/Property?$top=${itemsPerPage}&$skip=${
         (pageNum - 1) * itemsPerPage
-      }${filterQuery}${orderBy}`;
+      }${filterQuery}${orderBy}${pageNum === 1 ? "&$count=true" : ""}`;
 
-      const response = await fetch(requestUrl, {
+      const response = await authFetch(requestUrl, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
         },
       });
 
@@ -414,10 +377,11 @@ const ShowListingAfterSearch = () => {
         throw new Error(`HTTP error! Status: ${response.status}`);
 
       const data = await response.json();
+      if (isStale()) return;
 
       if (!isPrefetch) {
         if (pageNum === 1) {
-          // First page - replace existing properties
+          setTotalHomesForSale(data["@odata.count"] ?? null);
           setProperties(
             (data.value || []).map((p) => ({ ...p, currentImageIndex: 0 }))
           );
@@ -434,26 +398,12 @@ const ShowListingAfterSearch = () => {
         setHasMore(data.value.length === itemsPerPage);
       }
     } catch (error) {
-      console.error("Error fetching properties:", error);
+      if (!isPrefetch && !isStale()) setLoadError(true);
+        console.error("Error fetching properties:", error);
     } finally {
-      if (!isPrefetch) setLoading(false);
+      if (!isPrefetch && !isStale()) setLoading(false);
     }
   };
-
-  const debouncedFetchProperties = useCallback(
-    debounce((pageNum) => fetchProperties(pageNum), 300),
-    [
-      token,
-      searchLocation,
-      propertyTypeFilter,
-      statusFilter,
-      transactionTypeFilter,
-      priceRange,
-      ageFilter,
-      bedFilter,
-      bathFilter,
-    ]
-  );
 
   const fetchMediaForProperty = async (listingKey) => {
     // Check cache first
@@ -476,13 +426,12 @@ const ShowListingAfterSearch = () => {
     }));
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/proxy/Media?$filter=ResourceRecordKey eq '${listingKey}'`,
         {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -516,13 +465,12 @@ const ShowListingAfterSearch = () => {
         return processMediaData(mediaDataCache.current[listingKey], false); // false for full quality
       }
 
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/proxy/Media?$filter=ResourceRecordKey eq '${listingKey}'`,
         {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -588,13 +536,12 @@ const ShowListingAfterSearch = () => {
 
   const fetchPropertyRooms = async (listingKey) => {
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/proxy/PropertyRooms?$filter=ListingKey eq '${listingKey}'`,
         {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -610,58 +557,41 @@ const ShowListingAfterSearch = () => {
     }
   };
 
-  const handlePropertyClick = async (property) => {
-    setSelectedProperty(property);
-    const images = await fetchAllImagesForProperty(property.ListingKey);
-    setAllPropertyImages(images);
-    setCurrentFullScreenIndex(0);
-    await fetchPropertyRooms(property.ListingKey);
-    await fetchListingHistoryByAddress(property.UnparsedAddress);
-    await fetchHomesForSaleCount(property.UnparsedAddress);
-  };
-
-  // const handleImageLoad = (listingKey) => {
-  //   setImageLoadingStates((prev) => ({
-  //     ...prev,
-  //     [listingKey]: false,
-  //   }));
-  // };
-
-  const handleImageError = (listingKey) => {
-    setImageLoadingStates((prev) => ({
-      ...prev,
-      [listingKey]: false,
-    }));
-    // Optionally set a placeholder image in mediaData
-  };
-
-  // Replace the debounced version with a direct call:
-  useEffect(() => {
-    setPage(1);
-    fetchProperties(1); // Call directly without debounce
-  }, [
-    searchLocation,
-    propertyTypeFilter,
-    statusFilter,
-    transactionTypeFilter,
-    priceRange,
-    bedFilter,
-  ]);
-
-  useEffect(() => {
-    debouncedFetchProperties(page);
-  }, [page, debouncedFetchProperties]);
-
+  
   const handlePriceChange = (e, type) => {
-    const value =
-      e.target.value === ""
-        ? ""
-        : parseInt(e.target.value.replace(/,/g, "")) || 0;
-    setPriceRange((prev) => ({
-      ...prev,
-      [type]: value,
-    }));
+    const value = e.target.value;
+    setPriceRange((prev) => ({ ...prev, [type]: value }));
   };
+
+  const handlePropertyClick = (property) => {
+    if (!property?.ListingKey) return;
+    trackPropertyClick(property, { gated: !hasAccess });
+    if (!hasAccess) {
+      openSignup(property); // unlock form on listing page
+      return;
+    }
+    navigate(propertyPath(property));
+  };
+
+  
+
+
+  useFilteredPageLoad({
+    page,
+    setPage,
+    filterKey: JSON.stringify([
+      searchLocation,
+      propertyTypeFilter,
+      statusFilter,
+      transactionTypeFilter,
+      bedFilter,
+      ageFilter,
+      bathFilter,
+      appliedPriceRange,
+      hasAccess,
+    ]),
+    load: fetchProperties,
+  });
 
   const fetchListingHistoryByAddress = async (address) => {
     try {
@@ -675,7 +605,7 @@ const ShowListingAfterSearch = () => {
         .replace(/'/g, "''") // Escape single quotes for OData
         .replace(/[#]/g, ""); // Remove special characters that might cause issues
 
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/proxy/Property?$filter=contains(UnparsedAddress,'${encodeURIComponent(
           cleanedAddress
         )}')&$orderby=ModificationTimestamp desc`,
@@ -683,7 +613,6 @@ const ShowListingAfterSearch = () => {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -700,68 +629,6 @@ const ShowListingAfterSearch = () => {
     }
   };
 
-  const fetchTotalHomesForSale = async () => {
-    try {
-      const sanitizedLocation = searchLocation?.replace(/'/g, "");
-      let filterParts = [];
-
-      if (sanitizedLocation) {
-        filterParts.push(
-          `(${[
-            `contains(City, '${sanitizedLocation}')`,
-            `contains(CityRegion, '${sanitizedLocation}')`,
-            `contains(CrossStreet, '${sanitizedLocation}')`,
-            `contains(UnparsedAddress, '${sanitizedLocation}')`,
-            `contains(PostalCode, '${sanitizedLocation}')`,
-          ].join(" or ")})`
-        );
-      }
-
-      // Add filters for active listings for sale
-      filterParts.push(`MlsStatus eq 'New'`);
-      filterParts.push(`TransactionType eq 'For Sale'`);
-
-      const filterQuery =
-        filterParts.length > 0 ? `&$filter=${filterParts.join(" and ")}` : "";
-      const countUrl = `${API_BASE_URL}/api/proxy/Property?$count=true${filterQuery}`;
-
-      const response = await fetch(countUrl, {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (!response.ok)
-        throw new Error(`HTTP error! Status: ${response.status}`);
-
-      const data = await response.json();
-      setTotalHomesForSale(data["@odata.count"] || 0);
-    } catch (error) {
-      console.error("Error fetching total homes count:", error);
-      setTotalHomesForSale(0);
-    }
-  };
-
-  // Call this function in useEffect when searchLocation changes
-  useEffect(() => {
-    if (searchLocation) {
-      fetchTotalHomesForSale();
-    }
-  }, [searchLocation]);
-
-  const PropertyCardSkeleton = () => (
-    <div className="bg-white rounded-lg shadow-md overflow-hidden border border-gray-200 animate-pulse">
-      <div className="w-full h-40 sm:h-48 md:h-52 bg-gray-300"></div>
-      <div className="p-4 space-y-3">
-        <div className="h-4 bg-gray-300 rounded w-1/4"></div>
-        <div className="h-6 bg-gray-300 rounded w-3/4"></div>
-        <div className="h-4 bg-gray-300 rounded w-2/3"></div>
-        <div className="h-4 bg-gray-300 rounded w-1/2"></div>
-      </div>
-    </div>
-  );
 
   // for bed filter
 
@@ -777,7 +644,7 @@ const ShowListingAfterSearch = () => {
 
   const geocodeAddress = async (address) => {
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${GEOCODE_API}${encodeURIComponent(
           address
         )}&key=${GOOGLE_MAPS_API_KEY}`
@@ -811,7 +678,7 @@ const ShowListingAfterSearch = () => {
       // Check if property already exists
       let exists = [];
       try {
-        const existsResponse = await fetch(
+        const existsResponse = await authFetch(
           `https://ca-web-backend.onrender.com/properties?address=${encodeURIComponent(
             normalizedAddress
           )}`
@@ -850,7 +717,7 @@ const ShowListingAfterSearch = () => {
       };
 
       // Save to database
-      const response = await fetch(
+      const response = await authFetch(
         "https://ca-web-backend.onrender.com/save-properties",
         {
           method: "POST",
@@ -903,10 +770,12 @@ const ShowListingAfterSearch = () => {
         const position = { lat: property.lat, lng: property.lng };
         mapRef.current.panTo(position);
         mapRef.current.setZoom(15);
-        setSelectedProperty({
-          position,
-          data: property,
-        });
+        if (hasAccess) {
+          setSelectedProperty({
+            position,
+            data: property,
+          });
+        }
       }
 
       setShowSuggestions(false);
@@ -933,7 +802,7 @@ const ShowListingAfterSearch = () => {
       let results = [];
 
       try {
-        const dbRes = await fetch(
+        const dbRes = await authFetch(
           `${API_BASE_URL}/api/proxy/Property?$top=5&$filter=contains(City, '${formattedQuery}')` +
             ` or contains(CityRegion, '${formattedQuery}')` +
             ` or contains(CrossStreet, '${formattedQuery}')` +
@@ -961,7 +830,7 @@ const ShowListingAfterSearch = () => {
 
       // Then try the proxy API
       try {
-        const proxyRes = await fetch(
+        const proxyRes = await authFetch(
           `${API_BASE_URL}/api/proxy/Property?query=${encodeURIComponent(
             query
           )}`
@@ -1170,7 +1039,7 @@ const ShowListingAfterSearch = () => {
   };
 
   return (
-    <div className="p-6">
+    <div className="p-4 sm:p-6">
       {/* Filter Section */}
       <div className="md:flex hidden bg-white p-4 -mt-10 rounded-lg shadow-md mb-2">
         <div className="grid grid-cols-1 md:grid-cols-7 gap-4">
@@ -1283,107 +1152,20 @@ const ShowListingAfterSearch = () => {
             </select>
           </div>
 
-          <div className="mb-4">
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Price Range
-            </label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                placeholder="Min"
-                className="w-full p-2 border border-gray-300 rounded-md"
-                value={
-                  priceRange.min !== "" ? priceRange.min.toLocaleString() : ""
-                }
-                onChange={(e) => handlePriceChange(e, "min")}
-              />
-              <input
-                type="text"
-                placeholder="Max"
-                className="w-full p-2 border border-gray-300 rounded-md"
-                value={
-                  priceRange.max !== "" ? priceRange.max.toLocaleString() : ""
-                }
-                onChange={(e) => handlePriceChange(e, "max")}
-              />
-            </div>
-          </div>
+          <PriceRangeFilter
+            priceRange={priceRange}
+            onChange={handlePriceChange}
+          />
 
-          {/* <div className="flex items-end">
-            <button
-              className="w-full bg-orange-500 text-white p-2 rounded-md hover:bg-orange-600 transition-colors"
-              onClick={() => debouncedFetchProperties(1)}
-            >
-              Apply Filters
-            </button>
-          </div> */}
         </div>
       </div>
 
-      {/* Mobile Filter Button */}
-      <div className="md:hidden fixed bottom-6 right-6 z-[99999]">
-        <button
-          onClick={() => setShowFilters(true)}
-          className="bg-orange-500 text-white p-4 rounded-full shadow-lg hover:bg-orange-600 transition-colors"
-        >
-          <svg
-            className="w-6 h-6"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
-            />
-          </svg>
-        </button>
-      </div>
-
-      {/* Filter Drawer */}
-      <div
-        className={`fixed inset-0 bg-black bg-opacity-50 z-40 transition-opacity duration-300 ${
-          showFilters ? "opacity-100" : "opacity-0 pointer-events-none"
-        }`}
-      >
-        <div
-          className={`absolute right-0 top-0 h-full w-4/5 max-w-sm bg-white shadow-xl transform transition-transform duration-300 ${
-            showFilters ? "translate-x-0" : "translate-x-full"
-          }`}
-        >
-          <div className="p-4 mt-24 h-full flex flex-col">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold">Filters</h2>
-              <button
-                onClick={() => setShowFilters(false)}
-                className="text-gray-500 hover:text-gray-700"
-              >
-                <svg
-                  className="w-6 h-6"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
-              </button>
-            </div>
-
-            <div className="flex-grow overflow-y-auto">
+      <FilterDrawer open={showFilters} onClose={() => setShowFilters(false)} subtitle={transactionTypeFilter === "All" ? "All listings" : transactionTypeFilter} onReset={() => { setPropertyTypeFilter("Residential Freehold"); setAgeFilter("new"); setStatusFilter("New"); setTransactionTypeFilter("For Sale"); setBedFilter(""); setBathFilter(""); setPriceRange({ min: "", max: "" }); }}>
               <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="showlistingaftersearch-filter-1" className="block text-sm font-medium text-gray-700 mb-1">
                   Property Type
                 </label>
-                <select
+                <select id="showlistingaftersearch-filter-1"
                   className="w-full p-2 border border-gray-300 rounded-md"
                   value={propertyTypeFilter}
                   onChange={(e) => setPropertyTypeFilter(e.target.value)}
@@ -1399,10 +1181,10 @@ const ShowListingAfterSearch = () => {
               </div>
 
               <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="showlistingaftersearch-filter-2" className="block text-sm font-medium text-gray-700 mb-1">
                   Age (years)
                 </label>
-                <select
+                <select id="showlistingaftersearch-filter-2"
                   className="w-full p-2 border border-gray-300 rounded-md"
                   value={ageFilter}
                   onChange={(e) => setAgeFilter(e.target.value)}
@@ -1419,11 +1201,11 @@ const ShowListingAfterSearch = () => {
                 </select>
               </div>
 
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+              <div className="filter-half mb-4">
+                <label htmlFor="showlistingaftersearch-filter-3" className="block text-sm font-medium text-gray-700 mb-1">
                   Status
                 </label>
-                <select
+                <select id="showlistingaftersearch-filter-3"
                   className="w-full p-2 border border-gray-300 rounded-md"
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
@@ -1435,11 +1217,11 @@ const ShowListingAfterSearch = () => {
                 </select>
               </div>
 
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Transaction Type
+              <div className="filter-half mb-4">
+                <label htmlFor="showlistingaftersearch-filter-4" className="block text-sm font-medium text-gray-700 mb-1">
+                  Sale or Lease
                 </label>
-                <select
+                <select id="showlistingaftersearch-filter-4"
                   className="w-full p-2 border border-gray-300 rounded-md"
                   value={transactionTypeFilter}
                   onChange={(e) => setTransactionTypeFilter(e.target.value)}
@@ -1450,11 +1232,11 @@ const ShowListingAfterSearch = () => {
                 </select>
               </div>
 
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+              <div className="filter-half mb-4">
+                <label htmlFor="showlistingaftersearch-filter-5" className="block text-sm font-medium text-gray-700 mb-1">
                   Beds
                 </label>
-                <select
+                <select id="showlistingaftersearch-filter-5"
                   className="w-full p-2 border border-gray-300 rounded-md"
                   value={bedFilter}
                   onChange={handleBedFilterChange}
@@ -1468,11 +1250,11 @@ const ShowListingAfterSearch = () => {
                 </select>
               </div>
 
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Bath
+              <div className="filter-half mb-4">
+                <label htmlFor="showlistingaftersearch-filter-6" className="block text-sm font-medium text-gray-700 mb-1">
+                  Baths
                 </label>
-                <select
+                <select id="showlistingaftersearch-filter-6"
                   className="w-full p-2 border border-gray-300 rounded-md"
                   value={bathFilter}
                   onChange={handleBathFilterChange}
@@ -1485,193 +1267,90 @@ const ShowListingAfterSearch = () => {
                   <option value="5">5+</option>
                 </select>
               </div>
+              <PriceRangeFilter
+                priceRange={priceRange}
+                onChange={handlePriceChange}
+                mobile
+              />
+      </FilterDrawer>
 
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Price Range
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="Min"
-                    className="w-full p-2 border border-gray-300 rounded-md"
-                    value={
-                      priceRange.min !== ""
-                        ? priceRange.min.toLocaleString()
-                        : ""
-                    }
-                    onChange={(e) => handlePriceChange(e, "min")}
-                  />
-                  <input
-                    type="text"
-                    placeholder="Max"
-                    className="w-full p-2 border border-gray-300 rounded-md"
-                    value={
-                      priceRange.max !== ""
-                        ? priceRange.max.toLocaleString()
-                        : ""
-                    }
-                    onChange={(e) => handlePriceChange(e, "max")}
-                  />
-                </div>
-              </div>
-            </div>
+      <ListingSearchForm
+        value={searchLocation || ""}
+        dropParams={["city"]}
+        label="Search by location"
+        placeholder="City, neighbourhood or address"
+      />
 
-            <div className="mt-auto pt-4 border-t">
-              <button
-                className="w-full bg-orange-500 text-white p-3 rounded-md hover:bg-orange-600 transition-colors"
-                onClick={() => {
-                  debouncedFetchProperties(1);
-                  setShowFilters(false);
-                }}
-              >
-                Apply Filters
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+      <ListingToolbar onOpenFilters={() => setShowFilters(true)} filtersOpen={showFilters}>
+        <SearchResultsHeader
+          count={loadError && properties.length === 0 ? null : totalHomesForSale}
+          loading={loading && properties.length === 0}
+          showLabel
+          listingLabel={transactionTypeFilter === "All" ? "Homes" : `Homes ${transactionTypeFilter.replace("For ", "for ")}`}
+          listingLabelSingular={transactionTypeFilter === "All" ? "Home" : `Home ${transactionTypeFilter.replace("For ", "for ")}`}
+          location={searchLocationCity || searchLocation}
+        />
+      </ListingToolbar>
 
-      {loading && properties.length === 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-6 mt-10 sm:mt-0">
-          {[...Array(10)].map((_, i) => (
-            <PropertyCardSkeleton key={i} />
-          ))}
-        </div>
-      )}
-
-      {properties.length === 0 && !loading && (
-        <p className="text-center text-gray-500">
-          No properties found matching your search.
+      {!searchLocation && (
+        <p className="mb-3 text-sm text-[#697586]">
+          Showing listings from all locations. Enter a city or neighbourhood to narrow the results.
         </p>
       )}
 
-      {totalHomesForSale > 0 && (
-        <p className="text-lg font-bold text-gray-600 sm:mb-2 mb-4 sm:mt-0 mt-0">
-          {totalHomesForSale.toLocaleString()}{" "}
-          {totalHomesForSale === 1 ? "Home" : "Homes"} for Sales in
-          <span className="text-red-600"> {searchLocation}</span>
-          {searchLocationCity ? ` in ${searchLocationCity}` : ""}
-        </p>
+      {loading && properties.length === 0 && <ListingSkeletonGrid />}
+
+      {properties.length === 0 && !loading && loadError && (
+        <ListingState
+          tone="error"
+          message="Check your connection and try again."
+          actionLabel="Try again"
+          onAction={() => fetchProperties(1)}
+        />
       )}
 
-      <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-2 mt-0 sm:mt-0">
+      {properties.length === 0 && !loading && !loadError && (
+        <ListingState
+          title="No properties found"
+          message="No properties match your search. Try another location or reset your filters."
+          actionLabel="Reset filters"
+          onAction={() => { setPropertyTypeFilter("Residential Freehold"); setAgeFilter("new"); setStatusFilter("New"); setTransactionTypeFilter("For Sale"); setBedFilter(""); setBathFilter(""); setPriceRange({ min: "", max: "" }); }}
+        />
+      )}
+
+      <div className="listing-grid">
         {properties.map((property) => {
           const mediaItems = mediaData[property.ListingKey] || [];
           // Use medium-sized images for thumbnails
           const processedMedia = processMediaData(mediaItems, true);
-          const currentIndex = property.currentImageIndex || 0;
+          const currentIndex = processedMedia.length
+            ? (property.currentImageIndex || 0) % processedMedia.length
+            : 0;
+          const multiple = processedMedia.length > 1;
 
           return (
-            <div
+            <PropertyCard
               key={property.ListingKey}
-              className="bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow duration-300 overflow-hidden cursor-pointer border border-gray-200"
-              onClick={() => handlePropertyClick(property)}
-            >
-              {/* Property Image */}
-              <div
-                className="w-full h-44 sm:h-52 md:h-56 relative overflow-hidden"
-                onTouchStart={(e) => handleTouchStart(e, property.ListingKey)}
-                onTouchMove={(e) => handleTouchMove(e, property.ListingKey)}
-                onTouchEnd={() => handleTouchEnd(property.ListingKey)}
-              >
-                {imageLoadingStates[property.ListingKey] && (
-                  <div className="absolute inset-0 bg-gray-200 animate-pulse"></div>
-                )}
-
-                {processedMedia.length > 0 ? (
-                  <div className="relative h-full w-full">
-                    {/* Slider container */}
-                    <div
-                      className="flex h-full transition-transform duration-300 ease-in-out"
-                      style={{
-                        transform: `translateX(-${currentIndex * 100}%)`,
-                      }}
-                    >
-                      {processedMedia.map((media, index) => (
-                        <div
-                          key={media.MediaKey}
-                          className="w-full h-full flex-shrink-0"
-                        >
-                          <img
-                            src={media.MediaURL}
-                            alt={`Property image ${index + 1}`}
-                            className="w-full h-full object-cover"
-                            loading="lazy"
-                            onLoad={() => handleImageLoad(property.ListingKey)}
-                            onError={() =>
-                              handleImageError(property.ListingKey)
-                            }
-                          />
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Navigation arrows */}
-                    {processedMedia.length > 1 && (
-                      <>
-                        <button
-                          className="absolute left-2 top-1/2 transform -translate-y-1/2 bg-black bg-opacity-30 text-white p-0.5 rounded-full"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            prevImage(property.ListingKey);
-                          }}
-                        >
-                          <FaChevronLeft size={10} />
-                        </button>
-                        <button
-                          className="absolute right-2 top-1/2 transform -translate-y-1/2 bg-black bg-opacity-30 text-white p-0.5 rounded-full"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            nextImage(property.ListingKey);
-                          }}
-                        >
-                          <FaChevronRight size={10} />
-                        </button>
-                      </>
-                    )}
-                  </div>
-                ) : (
-                  <div className="w-full h-full bg-gray-100 flex items-center justify-center text-gray-400 text-xs sm:text-sm">
-                    {imageLoadingStates[property.ListingKey]
-                      ? "Loading..."
-                      : "No Image Available"}
-                  </div>
-                )}
-
-                {/* Timestamp and Property Type */}
-                <div className="absolute bottom-2 left-2 flex items-center gap-2">
-                  <span className="bg-gray-900 text-nowrap text-white text-[7px] px-2 py-0.5 rounded-full font-medium">
-                    {property.PropertySubType || "N/A"}
-                  </span>
-                  <TimeDisplay timestamp={property.ModificationTimestamp} />
-                </div>
-              </div>
-
-              {/* Property Details */}
-              <div className="p-3 sm:p-4 space-y-2">
-                <h3 className="text-lg sm:text-xl font-semibold text-black">
-                  {property.ListPrice
-                    ? `$${property.ListPrice.toLocaleString()}`
-                    : "Price on Request"}
-                </h3>
-
-                <p className="text-xs sm:text-sm text-gray-700">
-                  {property.BedroomsTotal || 1} Bed &bull;{" "}
-                  {property.BathroomsTotalInteger || 1} Bath &bull;{" "}
-                </p>
-
-                <p className="text-xs sm:text-sm text-gray-500">
-                  {property.UnparsedAddress}
-                </p>
-              </div>
-            </div>
+              property={property}
+              imageUrl={processedMedia[currentIndex]?.MediaURL}
+              imageLoading={Boolean(imageLoadingStates[property.ListingKey]) && !mediaDataCache.current[property.ListingKey]}
+              onClick={handlePropertyClick}
+              typeLabel={property.PropertySubType}
+              showCounty={false}
+              onPrevImage={multiple ? () => prevImage(property.ListingKey) : undefined}
+              onNextImage={multiple ? () => nextImage(property.ListingKey) : undefined}
+              photoProps={multiple ? {
+                onTouchStart: (e) => handleTouchStart(e, property.ListingKey),
+                onTouchMove: (e) => handleTouchMove(e, property.ListingKey),
+                onTouchEnd: () => handleTouchEnd(property.ListingKey),
+              } : undefined}
+            />
           );
         })}
       </div>
       {loading && properties.length > 0 && (
         <div className="flex justify-center my-8">
-          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-orange-500"></div>
+          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#397DCD]"></div>
         </div>
       )}
 
@@ -1738,7 +1417,7 @@ const ShowListingAfterSearch = () => {
                 <h3 className="text-lg font-semibold">Photos</h3>
                 {allPropertyImages.length > 0 && (
                   <button
-                    className="text-orange-500 font-medium"
+                    className="text-[#397DCD] font-medium"
                     onClick={() => setShowAllPhotos(true)}
                   >
                     {allPropertyImages.length > 1
@@ -1753,22 +1432,21 @@ const ShowListingAfterSearch = () => {
             <div className="w-full max-w-4xl mx-auto bg-white shadow-lg rounded-xl p-6">
               {/* Price & Location */}
               <h2 className="text-2xl font-bold my-4 text-gray-900">
-                {selectedProperty.ListPrice
-                  ? `$${selectedProperty.ListPrice.toLocaleString()}`
-                  : "Price on Request"}
+                <GatedPrice price={selectedProperty.ListPrice} property={selectedProperty} className="font-semibold text-black" />
               </h2>
+              <PropertyViewCount property={selectedProperty} size="md" className="mb-2" />
               <p className="text-sm sm:text-base md:text-lg text-gray-800 font-semibold flex items-center gap-1 sm:gap-2">
-                <FaMapMarkerAlt className="text-red-500" />
+                <FaMapMarkerAlt className="text-[#397DCD]" />
                 {selectedProperty.UnparsedAddress}
               </p>
 
               {/* Property Details Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-2 gap-3 text-gray-700 text-xs sm:text-sm md:text-base lg:text-lg mt-6">
                 <p className="flex items-center gap-1 sm:gap-2">
-                  <FaBed /> {selectedProperty.BedroomsTotal || 1} Bed
+                  <FaBed /> {listingBedrooms(selectedProperty)} Bed
                 </p>
                 <p className="flex items-center gap-1 sm:gap-2">
-                  <BathIcon /> {selectedProperty.BathroomsTotalInteger || 1}{" "}
+                  <BathIcon /> {listingBathrooms(selectedProperty)}{" "}
                   Bath
                 </p>
                 <p className="flex items-center gap-1 sm:gap-2">
@@ -1821,8 +1499,8 @@ const ShowListingAfterSearch = () => {
                 <button
                   className={`flex-1 py-3 text-sm sm:text-base transition-all duration-200 ${
                     activeTabListingHistory === "listing"
-                      ? "border-b-2 border-red-500 text-red-500 font-semibold"
-                      : "text-gray-600 hover:text-red-500"
+                      ? "border-b-2 border-[#397DCD] text-[#397DCD] font-semibold"
+                      : "text-gray-600 hover:text-[#397DCD]"
                   }`}
                   onClick={() => setActiveTabListingHistory("listing")}
                 >
@@ -1831,8 +1509,8 @@ const ShowListingAfterSearch = () => {
                 <button
                   className={`flex-1 py-3 text-sm sm:text-base transition-all duration-200 ${
                     activeTabListingHistory === "price"
-                      ? "border-b-2 border-red-500 text-red-500 font-semibold"
-                      : "text-gray-600 hover:text-red-500"
+                      ? "border-b-2 border-[#397DCD] text-[#397DCD] font-semibold"
+                      : "text-gray-600 hover:text-[#397DCD]"
                   }`}
                   onClick={() => setActiveTabListingHistory("price")}
                 >
@@ -1873,9 +1551,7 @@ const ShowListingAfterSearch = () => {
                                 {property.MlsStatus}
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-                                {property.ListPrice
-                                  ? `$${property.ListPrice.toLocaleString()}`
-                                  : "N/A"}
+                                <GatedPrice price={property.ListPrice} property={property} className="font-semibold text-black" />
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                                 {property.OriginalEntryTimestamp
@@ -1910,9 +1586,7 @@ const ShowListingAfterSearch = () => {
                             Price
                           </div>
                           <div className="text-gray-900 dark:text-gray-200 text-xs font-semibold">
-                            {property.ListPrice
-                              ? `$${property.ListPrice.toLocaleString()}`
-                              : "N/A"}
+                            <GatedPrice price={property.ListPrice} property={property} className="font-semibold text-black" />
                           </div>
 
                           <div className="text-gray-500 dark:text-gray-400 text-xs font-medium">
@@ -1941,10 +1615,8 @@ const ShowListingAfterSearch = () => {
                 <div className="mt-6">
                   <div className="p-6 bg-gray-100 rounded-lg text-center">
                     <p className="text-gray-500 text-sm">Previous Price</p>
-                    <p className="text-red-500 font-semibold text-lg">
-                      {selectedProperty.ListPrice
-                        ? `$${selectedProperty.ListPrice.toLocaleString()}`
-                        : "Price on Request"}
+                    <p className="text-[#397DCD] font-semibold text-lg">
+                      <GatedPrice price={selectedProperty.ListPrice} property={selectedProperty} className="font-semibold text-black" />
                     </p>
                   </div>
                 </div>
@@ -1960,7 +1632,7 @@ const ShowListingAfterSearch = () => {
                     key={tab}
                     className={`px-4 py-3 flex-1 text-center border-b-2 text-sm font-medium transition-colors duration-200 ${
                       activeTab === tab
-                        ? "border-red-600 text-red-600"
+                        ? "border-[#24558F] text-[#24558F]"
                         : "border-transparent text-gray-500 hover:text-gray-700"
                     }`}
                     onClick={() => setActiveTab(tab)}
@@ -2070,11 +1742,11 @@ const ShowListingAfterSearch = () => {
                         },
                         {
                           label: "Bedrooms",
-                          value: selectedProperty.BedroomsTotal || 1,
+                          value: String(listingBedrooms(selectedProperty)),
                         },
                         {
                           label: "Bathrooms",
-                          value: selectedProperty.BathroomsTotalInteger,
+                          value: String(listingBathrooms(selectedProperty)),
                         },
                         {
                           label: "Basement Type",
@@ -2287,8 +1959,8 @@ const ShowListingAfterSearch = () => {
               title="Property Location"
             ></iframe>
 
-            {/* Contact Form */}
-            <ContactForm />
+            {/* Interested */}
+            <InterestedButton property={selectedProperty} />
 
             {/* Mortgage Calculator */}
             <MortgageCalculator />
@@ -2361,7 +2033,7 @@ const ShowListingAfterSearch = () => {
                     onClick={() => setCurrentFullScreenIndex(index)}
                     className={`flex-shrink-0 ${
                       index === currentFullScreenIndex
-                        ? "ring-2 ring-orange-500"
+                        ? "ring-2 ring-[#397DCD]"
                         : ""
                     }`}
                   >
