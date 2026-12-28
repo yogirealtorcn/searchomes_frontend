@@ -3,15 +3,20 @@ import { getOrCreateBrowserId } from "./browserId";
 
 const TOKEN_KEY = "searchhomes_user_token";
 const FIRST_VISIT_KEY = "searchhomes_first_visit_logged";
+const FIRST_VISIT_PENDING_KEY = "searchhomes_first_visit_pending";
+const OFF_MARKET_VISIT_KEY = "searchomes_off_market_visit_logged";
+
+let firstVisitInFlight = false;
+let offMarketVisitInFlight = false;
 
 /**
  * Fire-and-forget user action → POST /api/events
  * Never throws; never blocks UI.
  */
-export async function trackEvent(type, meta = {}) {
+export async function trackEvent(type, meta = {}, timestamp) {
   try {
     const browserId = getOrCreateBrowserId();
-    if (!browserId || !type) return;
+    if (!browserId || !type) return false;
 
     const headers = {
       "Content-Type": "application/json",
@@ -20,19 +25,21 @@ export async function trackEvent(type, meta = {}) {
     const token = localStorage.getItem(TOKEN_KEY);
     if (token) headers["X-User-Token"] = token;
 
-    await fetch(`${API_BASE_URL}/api/events`, {
+    const res = await fetch(`${API_BASE_URL}/api/events`, {
       method: "POST",
       headers,
       body: JSON.stringify({
         type,
         browserId,
         meta,
-        timestamp: new Date().toISOString(),
+        timestamp: timestamp || new Date().toISOString(),
       }),
       keepalive: true,
     });
+    return res.ok;
   } catch {
     // swallow — analytics must not break the app
+    return false;
   }
 }
 
@@ -94,24 +101,81 @@ export function rememberCampaignParams(search = window.location.search) {
  * Log first visit once per browser (localStorage + server dedupe).
  */
 export function trackFirstVisitOnce() {
+  if (firstVisitInFlight) return;
+  let pending = null;
   try {
     if (localStorage.getItem(FIRST_VISIT_KEY) === "1") return;
+    pending = JSON.parse(localStorage.getItem(FIRST_VISIT_PENDING_KEY) || "null");
   } catch {
     // continue — still try server
   }
 
-  const utm = readUtmParams();
-  trackEvent("first_visit", {
-    ...utm,
-    landingPath: `${window.location.pathname}${window.location.search}`,
-    referrer: document.referrer || "",
-    userAgent: navigator.userAgent || "",
-  }).finally(() => {
+  // Keep the original landing details so a retry after a failed save keeps the UTM data.
+  if (!pending?.meta) {
+    pending = {
+      timestamp: new Date().toISOString(),
+      meta: {
+        ...readUtmParams(),
+        landingPath: `${window.location.pathname}${window.location.search}`,
+        referrer: document.referrer || "",
+        userAgent: navigator.userAgent || "",
+      },
+    };
     try {
-      localStorage.setItem(FIRST_VISIT_KEY, "1");
+      localStorage.setItem(FIRST_VISIT_PENDING_KEY, JSON.stringify(pending));
     } catch {
       // ignore
     }
+  }
+
+  firstVisitInFlight = true;
+  trackEvent("first_visit", pending.meta, pending.timestamp).then((saved) => {
+    firstVisitInFlight = false;
+    if (!saved) return;
+    try {
+      localStorage.setItem(FIRST_VISIT_KEY, "1");
+      localStorage.removeItem(FIRST_VISIT_PENDING_KEY);
+    } catch {
+      // ignore
+    }
+  });
+}
+
+/** Log an off-market visit once per tab session, with the campaign that brought the visitor. */
+export function trackOffMarketVisitOnce(path, campaign = {}) {
+  if (offMarketVisitInFlight) return;
+  try {
+    if (sessionStorage.getItem(OFF_MARKET_VISIT_KEY) === "1") return;
+  } catch {
+    // continue
+  }
+
+  offMarketVisitInFlight = true;
+  trackEvent("off_market_visit", {
+    ...readUtmParams(),
+    landingPath: path,
+    referrer: document.referrer || "",
+    ...campaign,
+    path,
+  }).then((saved) => {
+    offMarketVisitInFlight = false;
+    if (!saved) return;
+    try {
+      sessionStorage.setItem(OFF_MARKET_VISIT_KEY, "1");
+    } catch {
+      // ignore
+    }
+  });
+}
+
+export function trackListingPageChange(fromPage, toPage, extra = {}) {
+  if (fromPage === toPage) return;
+  return trackEvent("listing_page_change", {
+    fromPage,
+    toPage,
+    path: window.location.pathname,
+    search: window.location.search || "",
+    ...extra,
   });
 }
 
@@ -138,8 +202,9 @@ export function trackPropertyClick(property, extra = {}) {
   });
 }
 
-export function trackPageView(path, fromPath = "") {
+export function trackPageView(path, fromPath = "", extra = {}) {
   return trackEvent("page_view", {
+    ...extra,
     path,
     fromPath: fromPath || "",
     search: window.location.search || "",

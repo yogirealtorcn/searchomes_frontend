@@ -154,12 +154,6 @@ const DealLandingPage = ({ category }) => {
       }),
     ];
     const campaign = rememberCampaignParams();
-    trackEvent("page_view", {
-      path: window.location.pathname,
-      landing: config.key,
-      search: window.location.search || "",
-      ...campaign,
-    });
     trackAnalyticsEvent(`${config.analyticsPrefix}_landing_view`, {
       path: window.location.pathname,
       ...campaign,

@@ -34,7 +34,7 @@ import InterestedButton from "./InterestedButton";
 import SharedPropertyCard from "./abra/PropertyCard";
 import PropertyImage from "./abra/PropertyImage";
 import { useDialog } from "../../hooks/useDialog";
-import { trackPropertyClick } from "../../utils/trackEvent";
+import { trackPropertyClick, trackSearch } from "../../utils/trackEvent";
 import { listingBathrooms, listingBedrooms } from "../../utils/listingCounts";
 
 const escapeOData = (value) =>
@@ -994,6 +994,14 @@ const PropertyDetailPage = () => {
                   ? baseRegion(property.CityRegion, property.City)
                   : property.City
               )}`}
+              onClick={() =>
+                trackSearch(
+                  property.CityRegion
+                    ? baseRegion(property.CityRegion, property.City)
+                    : property.City,
+                  { source: "view_area" }
+                )
+              }
               className="inline-flex min-h-11 items-center text-sm font-medium text-[#397DCD] hover:underline whitespace-nowrap"
             >
               View area

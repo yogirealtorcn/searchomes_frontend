@@ -1,5 +1,6 @@
 import React from "react";
 import PropertyCard from "./PropertyCard";
+import { trackEvent } from "../../utils/trackEvent";
 
 const listings = [
   {
@@ -45,10 +46,17 @@ const listings = [
 ];
 
 const Listings = () => {
-  const handleCardClick = (link, e) => {
+  const handleCardClick = (listing, e) => {
     // Prevent if click came from a button
     if (e.target.closest('button')) return;
-    window.location.href = link;
+    trackEvent("property_click", {
+      listingKey: `assignment-${listing.id}`,
+      listPrice: listing.price,
+      address: listing.address,
+      source: "assignment",
+      path: window.location.pathname,
+    });
+    window.location.href = listing.link;
   };
 
   return (
@@ -56,7 +64,7 @@ const Listings = () => {
       {listings.map((listing) => (
         <div 
           key={listing.id}
-          onClick={(e) => handleCardClick(listing.link, e)}
+          onClick={(e) => handleCardClick(listing, e)}
           className="min-w-0 cursor-pointer"
         >
           <PropertyCard 

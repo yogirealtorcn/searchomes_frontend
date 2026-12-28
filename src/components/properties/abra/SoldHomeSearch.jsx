@@ -27,7 +27,7 @@ import InterestedButton from "../InterestedButton";
 import { BathIcon } from "lucide-react";
 import { API_BASE_URL } from "../../../config";
 import { authFetch } from "../../../utils/authFetch";
-import { trackPropertyClick } from "../../../utils/trackEvent";
+import { trackListingPageChange, trackPropertyClick } from "../../../utils/trackEvent";
 import { listingBathrooms, listingBedrooms } from "../../../utils/listingCounts";
 import GatedPrice from "../../../components/gated/GatedPrice";
 import PropertyViewCount from "../../SmallComponent/PropertyViewCount";
@@ -150,6 +150,9 @@ const SoldHomeSearch = () => {
         bedFilter,
   ]);
 
+  const pageRef = useRef(page);
+  pageRef.current = page;
+
   // Prefetch next page when current page is loaded
   useEffect(() => {
     let isFetching = false;
@@ -161,6 +164,7 @@ const SoldHomeSearch = () => {
 
       if (scrollPosition >= offset && !loading && hasMore && !isFetching) {
         isFetching = true;
+        trackListingPageChange(pageRef.current, pageRef.current + 1, { trigger: "scroll" });
         setPage((prevPage) => prevPage + 1);
 
         // Reset after a short delay to prevent multiple triggers

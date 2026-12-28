@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { API_BASE_URL } from "../config";
 import { authFetch } from "../utils/authFetch";
+import { rememberCampaignParams } from "../utils/trackEvent";
 import { useAuth } from "../context/AuthContext";
 import GatedPrice from "../components/gated/GatedPrice";
 import PropertyImage from "../components/properties/abra/PropertyImage";
@@ -93,6 +94,7 @@ const OffMarketPropertyPage = () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          ...rememberCampaignParams(),
           name: user?.name || "",
           email: user?.email || "",
           phone: user?.phone || "",

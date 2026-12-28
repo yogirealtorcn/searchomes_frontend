@@ -2,9 +2,14 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowDownRight } from "lucide-react";
 import { API_BASE_URL } from "../../config";
+import { trackSearch } from "../../utils/trackEvent";
 
 const RegionStats = () => {
   const navigate = useNavigate();
+  const openRegion = (region, pendingPath, searchType) => {
+    trackSearch(region, { source: "region_stats", searchType, pendingPath });
+    navigate(pendingPath);
+  };
   const [stats, setStats] = useState({});
 
   const regions = [
@@ -187,17 +192,17 @@ const RegionStats = () => {
               } hover:bg-gray-100 transition`}
             >
               <div role="cell" className="min-w-0">
-                <button type="button" className={`${cell} text-left text-gray-900 font-medium`} onClick={() => navigate(soldPath)}>
+                <button type="button" className={`${cell} text-left text-gray-900 font-medium`} onClick={() => openRegion(item.region, soldPath, "sold")}>
                   {item.region}
                 </button>
               </div>
               <div role="cell" className="min-w-0">
-                <button type="button" aria-label={`${item.region} homes sold: ${sold ?? "loading"}`} className={`${cell} justify-center font-semibold text-green-700`} onClick={() => navigate(soldPath)}>
+                <button type="button" aria-label={`${item.region} homes sold: ${sold ?? "loading"}`} className={`${cell} justify-center font-semibold text-green-700`} onClick={() => openRegion(item.region, soldPath, "sold")}>
                   {sold ?? pending}
                 </button>
               </div>
               <div role="cell" className="min-w-0">
-                <button type="button" aria-label={`${item.region} price drops: ${drop ?? "loading"}`} className={`${cell} justify-end gap-1 text-red-600 font-semibold`} onClick={() => navigate(dropPath)}>
+                <button type="button" aria-label={`${item.region} price drops: ${drop ?? "loading"}`} className={`${cell} justify-end gap-1 text-red-600 font-semibold`} onClick={() => openRegion(item.region, dropPath, "price_drop")}>
                   <ArrowDownRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                   {drop ?? pending}
                 </button>

@@ -21,7 +21,7 @@ import Supercluster from "supercluster";
 import { Link, useLocation } from "react-router-dom";
 import { API_BASE_URL } from "../../config";
 import { useAuth } from "../../context/AuthContext";
-import { trackSearch } from "../../utils/trackEvent";
+import { trackPropertyClick, trackSearch } from "../../utils/trackEvent";
 
 const containerStyle = {
   width: "100%",
@@ -1469,6 +1469,10 @@ const MapFromDatabase = () => {
                       className="min-h-11 w-full text-left px-4 py-2 hover:bg-gray-100 border-b border-gray-200"
                       onClick={() => {
                         setSearchQuery(result.address || result.id);
+                        trackSearch(result.address || result.id, {
+                          source: "map",
+                          searchType: "suggestion",
+                        });
                         handleSearchResult({
                           ...result,
                           ListingKey: result.id,
@@ -1882,10 +1886,13 @@ const MapFromDatabase = () => {
                       cluster.properties?.ListingKey ||
                       cluster.properties?.propertyId;
                     if (key) {
-                      window.location.href = propertyPath({
-                        ...cluster.properties,
-                        ListingKey: key,
+                      const property = { ...cluster.properties, ListingKey: key };
+                      trackPropertyClick(property, {
+                        source: "map",
+                        gated: false,
+                        address: property.publicAddress || property.UnparsedAddress || "",
                       });
+                      window.location.href = propertyPath(property);
                       return;
                     }
                     setSelectedProperty({
@@ -2044,6 +2051,10 @@ const MapFromDatabase = () => {
                       }
 
                       if (!hasAccess) return;
+                      trackPropertyClick(
+                        { ...selectedProperty.data, ListingKey: propertyId },
+                        { source: "map", gated: false, address: cleanAddress || "" }
+                      );
                       window.location.href = `/search/all?location=${encodeURIComponent(
                         cleanAddress
                       )}`;

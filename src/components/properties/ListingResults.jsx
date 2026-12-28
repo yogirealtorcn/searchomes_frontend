@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AlertCircle, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
 import { useDialog } from "../../hooks/useDialog";
+import { trackListingPageChange, trackSearch } from "../../utils/trackEvent";
 
 export const ListingToolbar = ({ children, onOpenFilters, filtersOpen = false }) => (
   <div className={onOpenFilters ? "listing-toolbar" : "listing-toolbar listing-toolbar-plain"}>
@@ -93,7 +94,10 @@ export const ListingPagination = ({ page, hasMore, loading, onPrev, onNext }) =>
     <button
       type="button"
       className="min-h-11 flex-1 rounded-lg bg-gray-200 px-4 py-2 font-medium text-gray-700 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none sm:bg-gray-300"
-      onClick={onPrev}
+      onClick={(event) => {
+        trackListingPageChange(page, Math.max(page - 1, 1), { trigger: "previous" });
+        onPrev?.(event);
+      }}
       disabled={page === 1 || loading}
     >
       Previous
@@ -101,7 +105,10 @@ export const ListingPagination = ({ page, hasMore, loading, onPrev, onNext }) =>
     <button
       type="button"
       className="min-h-11 flex-1 rounded-lg bg-[#397DCD] px-4 py-2 font-medium text-white hover:bg-[#24558F] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
-      onClick={onNext}
+      onClick={(event) => {
+        trackListingPageChange(page, page + 1, { trigger: "next" });
+        onNext?.(event);
+      }}
       disabled={!hasMore || loading}
     >
       Next
@@ -182,6 +189,13 @@ export const ListingSearchForm = ({
     if (next) params.set(param, next);
     else params.delete(param);
     const search = params.toString();
+    if (next) {
+      trackSearch(next, {
+        source: "listing_results",
+        previousQuery: value || "",
+        pendingPath: `${location.pathname}?${search}`,
+      });
+    }
     navigate({ pathname: location.pathname, search: search ? `?${search}` : "" });
   };
 

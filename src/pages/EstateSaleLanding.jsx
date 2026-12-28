@@ -128,12 +128,6 @@ const EstateSaleLanding = () => {
       }),
     ];
     const campaign = rememberCampaignParams();
-    trackEvent("page_view", {
-      path: window.location.pathname,
-      landing: "estate",
-      search: window.location.search || "",
-      ...campaign,
-    });
     trackAnalyticsEvent("estate_landing_view", {
       path: window.location.pathname,
       ...campaign,

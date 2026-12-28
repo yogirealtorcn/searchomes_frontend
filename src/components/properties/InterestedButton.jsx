@@ -3,7 +3,6 @@ import PropTypes from "prop-types";
 import { API_BASE_URL } from "../../config";
 import { useAuth } from "../../context/AuthContext";
 import { authFetch } from "../../utils/authFetch";
-import { trackEvent } from "../../utils/trackEvent";
 import showInterestToast from "./showInterestToast";
 
 const REQUEST_TIMEOUT_MS = 15000;
@@ -88,7 +87,6 @@ const InterestedButton = ({ property }) => {
         throw new Error(data?.message || "Unable to send your interest");
       }
 
-      trackEvent("property_interest", { listingKey: submittedKey });
       if (!stillCurrent()) return;
       setStatus("sent");
       if (!data?.alreadySubmitted) {
