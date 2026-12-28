@@ -16,7 +16,6 @@ import {
 } from "../components/home/PropertyDealsSection";
 import DealLandingView, { FEATURED_LIMIT } from "../components/properties/DealLandingView";
 import { buildDealListingPath } from "../utils/dealListingQuery";
-import { useLandingFilters } from "../hooks/useAutoFilters";
 import { markSearchSignup } from "../hooks/usePromptSignupOnSearch";
 import heroImage from "../assets/estate-landing/estate-street.webp";
 import roomPanorama from "../assets/estate-landing/estate-living-room.webp";
@@ -59,7 +58,6 @@ const resultsPath = (query, filters = {}) =>
 
 const content = {
   key: "estate",
-  label: "Estate Sales",
   heroImage,
   region: "Toronto & the GTA",
   title: "Estate Sale",
@@ -84,7 +82,10 @@ const EstateSaleLanding = () => {
   const navigate = useNavigate();
   const { hasAccess, openSignup, loading: authLoading } = useAuth();
   const [query, setQuery] = useState("");
-  const { propertyType, status, debouncedPriceRange, filters } = useLandingFilters();
+  const propertyType = "Residential";
+  const status = "Active";
+  const priceRange = { min: "", max: "" };
+  const debouncedPriceRange = priceRange;
   const [listings, setListings] = useState([]);
   const [listingsLoading, setListingsLoading] = useState(true);
   const [listingsError, setListingsError] = useState(false);
@@ -284,7 +285,6 @@ const EstateSaleLanding = () => {
 
   return (
     <DealLandingView
-      filters={filters}
       content={content}
       query={query}
       setQuery={setQuery}

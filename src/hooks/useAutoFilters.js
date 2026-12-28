@@ -35,42 +35,6 @@ export function useFilteredPageLoad({ page, setPage, filterKey, load }) {
 
 const DEFAULTS = { propertyType: "Residential", status: "Active" };
 
-/** Local filters for the deal landing pages. */
-export function useLandingFilters() {
-  const [propertyType, setPropertyType] = useState(DEFAULTS.propertyType);
-  const [status, setStatus] = useState(DEFAULTS.status);
-  const [priceRange, setPriceRange] = useState({ min: "", max: "" });
-  const debouncedPriceRange = useDebouncedValue(priceRange);
-
-  const hasCustomFilters =
-    propertyType !== DEFAULTS.propertyType ||
-    status !== DEFAULTS.status ||
-    Boolean(priceRange.min || priceRange.max);
-
-  return {
-    propertyType,
-    status,
-    debouncedPriceRange,
-    filters: {
-      propertyType,
-      status,
-      priceRange,
-      onPropertyTypeChange: setPropertyType,
-      onStatusChange: setStatus,
-      onPriceChange: (e, type) => {
-        const { value } = e.target;
-        setPriceRange((prev) => ({ ...prev, [type]: value }));
-      },
-      hasCustomFilters,
-      onReset: () => {
-        setPropertyType(DEFAULTS.propertyType);
-        setStatus(DEFAULTS.status);
-        setPriceRange({ min: "", max: "" });
-      },
-    },
-  };
-}
-
 /** URL-backed filters for the property deal pages, applied as they change. */
 export function useDealFilters(hasAccess) {
   const [searchParams, setSearchParams] = useSearchParams();

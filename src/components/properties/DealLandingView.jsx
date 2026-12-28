@@ -3,7 +3,6 @@ import { CalendarDays, Home, MapPin, Search } from "lucide-react";
 import { DealPropertyCard } from "../home/PropertyDealsSection";
 import BuyerStorySection from "../home/BuyerStorySection";
 import ListingStatsStrip from "./ListingStatsStrip";
-import SaleFiltersBar from "./SaleFiltersBar";
 import { ListingState } from "./ListingResults";
 import mapleLeaf from "../../assets/canadian-flag.svg";
 import skylineImage from "../../assets/estate-landing/estate-skyline.webp";
@@ -82,7 +81,7 @@ const FeaturedSkeleton = () => (
 export default function DealLandingView({
   content, query, setQuery, startSearch, stats, statsLoading,
   cards, listingsLoading, listingsError = false, onRetryListings, handleCardClick, trackListingsCta,
-  listingPath, featuredPath = listingPath, guide, popularLocations, onFinalSearch, filters,
+  listingPath, featuredPath = listingPath, guide, popularLocations, onFinalSearch,
 }) {
   const isEstate = content.key === "estate";
   const showWeeklyStat = stats?.newThisWeek != null || (statsLoading && content.key !== "off_market");
@@ -208,10 +207,6 @@ export default function DealLandingView({
             </Link>
           </div>
 
-          {filters ? (
-            <SaleFiltersBar filters={filters} subtitle={content.label || content.badge} />
-          ) : null}
-
           {listingsLoading ? (
             <div className="estate-listings">
               {Array.from({ length: FEATURED_LIMIT }).map((_, index) => (
@@ -229,18 +224,9 @@ export default function DealLandingView({
               onAction={onRetryListings}
             />
           ) : cards.length === 0 ? (
-            filters?.hasCustomFilters ? (
-              <ListingState
-                title="No homes match these filters"
-                message="Try a different property type, status, or price range."
-                actionLabel="Reset filters"
-                onAction={filters.onReset}
-              />
-            ) : (
-              <p className="py-12 text-center text-[#697586]">
-                {content.emptyMessage}
-              </p>
-            )
+            <p className="py-12 text-center text-[#697586]">
+              {content.emptyMessage}
+            </p>
           ) : (
             <div className="estate-listings">
               {cards.slice(0, FEATURED_LIMIT).map((property) => (

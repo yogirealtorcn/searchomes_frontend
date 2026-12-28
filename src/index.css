@@ -677,15 +677,6 @@ select.listing-filter-control {
   box-shadow: 0 0 0 3px rgba(135, 188, 255, 0.35);
   outline: none;
 }
-.deal-landing-filters {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 16px;
-}
-@media (min-width: 768px) {
-  .deal-landing-filters { display: block; margin-bottom: 20px; }
-  .deal-landing-filters .listing-filter-bar { margin-bottom: 0; }
-}
 
 /* Map search */
 .map-canvas {

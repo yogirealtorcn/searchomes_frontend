@@ -42,7 +42,7 @@ const DealLandingRoute = ({ category }) => {
     return <EstateSaleLanding />;
   }
 
-  return <DealLandingPage key={category} category={category} />;
+  return <DealLandingPage category={category} />;
 };
 
 export default DealLandingRoute;
