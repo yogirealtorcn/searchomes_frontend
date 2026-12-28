@@ -15,6 +15,7 @@ import {
   ClipboardList,
   Globe,
   Home,
+  Lock,
   Map as MapIcon,
   MapPin,
   Receipt,
@@ -369,6 +370,31 @@ const RoomList = ({ rooms }) => {
   );
 };
 
+const DETAIL_LOCK_MESSAGES = {
+  "Key Facts": "key facts for this property",
+  Details: "details for this property",
+  Rooms: "rooms for this property",
+};
+
+const LockedSection = ({ property, children }) => {
+  const { openSignup } = useAuth();
+  return (
+    <div className="flex flex-col items-center gap-2 px-2 py-6 text-center">
+      <Lock className="h-5 w-5 text-[#24558F]" strokeWidth={2} aria-hidden="true" />
+      <p className="text-sm leading-6 text-gray-500 sm:text-base">
+        <button
+          type="button"
+          onClick={() => openSignup(property)}
+          className="font-semibold text-[#24558F] underline-offset-2 hover:underline"
+        >
+          Unlock listing details
+        </button>{" "}
+        to view {children}.
+      </p>
+    </div>
+  );
+};
+
 const PropertyDetailPage = () => {
   const { slug } = useParams();
   const listingKey = listingKeyFromSlug(slug);
@@ -479,12 +505,12 @@ const PropertyDetailPage = () => {
       setListingHistory([]);
       setPropertyRooms([]);
       setLoading(false);
-      await Promise.all([
-        hasAccess
-          ? fetchListingHistory(item.UnparsedAddress)
-          : Promise.resolve(setListingHistory([])),
-        fetchRooms(item.ListingKey),
-      ]);
+      if (hasAccess && item.listingAccess !== "gated") {
+        await Promise.all([
+          fetchListingHistory(item.UnparsedAddress),
+          fetchRooms(item.ListingKey),
+        ]);
+      }
 
       const recs = await findRecommendations(item, async (filter, top) => {
         try {
@@ -619,15 +645,16 @@ const PropertyDetailPage = () => {
   }
 
   const hero = images[activeImage]?.MediaURL;
+  const locked = !hasAccess || property.listingAccess === "gated";
   const mapQuery = property.UnparsedAddress || property.publicAddress || property.City;
-  const summaryFacts = buildSummaryFacts(property, {
-    showCity: !(
-      hasAccess &&
-      property.listingAccess !== "gated" &&
-      property.City &&
-      compact(property.UnparsedAddress).includes(compact(property.City))
-    ),
-  });
+  const summaryFacts = locked
+    ? []
+    : buildSummaryFacts(property, {
+        showCity: !(
+          property.City &&
+          compact(property.UnparsedAddress).includes(compact(property.City))
+        ),
+      });
 
   return (
     <div className="max-w-6xl mx-auto px-4 pt-2 pb-12 sm:px-6 sm:py-10">
@@ -732,7 +759,11 @@ const PropertyDetailPage = () => {
               </div>
             </div>
 
-            {summaryFacts.length > 0 ? (
+            {locked ? (
+              <div className="mt-5 rounded-xl border border-[#e4e9ef] bg-white p-4 sm:p-5">
+                <LockedSection property={property}>the full details of this property</LockedSection>
+              </div>
+            ) : summaryFacts.length > 0 ? (
               <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 rounded-xl border border-[#e4e9ef] bg-white p-4 sm:grid-cols-3 sm:gap-x-6 sm:p-5">
                 {summaryFacts.map(([Icon, label, value]) => (
                   <div
@@ -785,10 +816,8 @@ const PropertyDetailPage = () => {
 
         {historyTab === "listing" ? (
           <div className="mt-6 overflow-x-auto overscroll-x-contain">
-            {!hasAccess ? (
-              <p className="text-center py-4 text-gray-500">
-                Unlock listing details to view listing history for this address.
-              </p>
+            {locked ? (
+              <LockedSection property={property}>listing history for this address</LockedSection>
             ) : sortedHistory.length === 0 ? (
               <p className="text-center py-4 text-gray-500">
                 No listing history found for this address
@@ -836,10 +865,8 @@ const PropertyDetailPage = () => {
           </div>
         ) : (
           <div className="mt-6 overflow-x-auto overscroll-x-contain">
-            {!hasAccess ? (
-              <p className="text-center py-4 text-gray-500">
-                Unlock listing details to view price changes.
-              </p>
+            {locked ? (
+              <LockedSection property={property}>price changes</LockedSection>
             ) : priceChanges.length === 0 ? (
               <p className="text-center py-4 text-gray-500">
                 No price changes recorded.
@@ -923,16 +950,27 @@ const PropertyDetailPage = () => {
           ))}
         </div>
 
-        {detailTab === "Key Facts" && (
-          <FactList rows={buildKeyFacts(property)} empty="No key facts available for this property." />
+        {locked ? (
+          <LockedSection property={property}>{DETAIL_LOCK_MESSAGES[detailTab]}</LockedSection>
+        ) : (
+          <>
+            {detailTab === "Key Facts" && (
+              <FactList rows={buildKeyFacts(property)} empty="No key facts available for this property." />
+            )}
+            {detailTab === "Details" && (
+              <FactList rows={buildDetails(property)} empty="No details available for this property." />
+            )}
+            {detailTab === "Rooms" && <RoomList rooms={propertyRooms} />}
+          </>
         )}
-        {detailTab === "Details" && (
-          <FactList rows={buildDetails(property)} empty="No details available for this property." />
-        )}
-        {detailTab === "Rooms" && <RoomList rooms={propertyRooms} />}
       </section>
 
-      {mapQuery ? (
+      {locked ? (
+        <section className="mt-6 rounded-xl border border-[#e4e9ef] bg-white p-4 sm:p-6">
+          <h2 className="text-lg font-semibold leading-6 text-[#142333]">Map</h2>
+          <LockedSection property={property}>the map for this property</LockedSection>
+        </section>
+      ) : mapQuery ? (
         <iframe
           className="w-full h-72 mt-8 rounded-xl border border-gray-200"
           src={`https://www.google.com/maps?q=${encodeURIComponent(mapQuery)}&output=embed`}
