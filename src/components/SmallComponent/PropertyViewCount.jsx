@@ -5,6 +5,7 @@ import {
   getFakeViewCount,
   getListingTimestamp,
   MS_PER_DAY,
+  MS_PER_HOUR,
 } from "../../utils/fakeViewCount";
 
 const PropertyViewCount = ({
@@ -20,13 +21,15 @@ const PropertyViewCount = ({
   const [tick, refresh] = useReducer((value) => value + 1, 0);
   const count = getFakeViewCount(key, at);
 
-  // A page left open across a listing anniversary should update without a reload.
+  // Keep an open card in sync with the next change in its listing age.
   useEffect(() => {
     if (key == null || at == null) return;
     const start = new Date(at).getTime();
     if (!Number.isFinite(start)) return;
-    const elapsed = Math.max(0, Date.now() - start);
-    const timer = setTimeout(refresh, MS_PER_DAY - (elapsed % MS_PER_DAY));
+    const elapsed = Date.now() - start;
+    const step = elapsed < MS_PER_DAY ? MS_PER_HOUR : MS_PER_DAY;
+    const delay = elapsed < 0 ? Math.min(-elapsed, MS_PER_DAY) : step - (elapsed % step);
+    const timer = setTimeout(refresh, delay);
     return () => clearTimeout(timer);
   }, [key, at, tick]);
 
@@ -45,7 +48,7 @@ const PropertyViewCount = ({
         <span className="font-semibold text-gray-700">
           {count.toLocaleString()}
         </span>{" "}
-        simulated views
+        people viewed this property
       </span>
     </p>
   );

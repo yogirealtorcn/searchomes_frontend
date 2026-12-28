@@ -25,6 +25,8 @@ import { useAuth } from "../../context/AuthContext";
 import GatedPrice from "../gated/GatedPrice";
 import GatedAddress from "../gated/GatedAddress";
 import PropertyViewCount from "../SmallComponent/PropertyViewCount";
+import TimeDisplay from "../SmallComponent/TimeDisplay";
+import { getListingTimestamp } from "../../utils/fakeViewCount";
 import MortgageCalculator from "./abra/MortgageCalculator";
 import InterestedButton from "./InterestedButton";
 import SimilarHomes from "./SimilarHomes";
@@ -622,6 +624,7 @@ const PropertyDetailPage = () => {
   }
 
   const hero = images[activeImage]?.MediaURL;
+  const listingTime = getListingTimestamp(property);
   const locked = !hasAccess || property.listingAccess === "gated";
   const mapQuery = property.UnparsedAddress || property.publicAddress || property.City;
   const summaryFacts = locked
@@ -649,11 +652,18 @@ const PropertyDetailPage = () => {
             type="button"
             className="relative block w-full rounded-xl overflow-hidden bg-gray-100 aspect-[4/3]"
             aria-label={images.length ? "Open photo gallery" : "No photos available"}
+            aria-describedby={listingTime ? "property-update-age" : undefined}
             disabled={!images.length}
             onClick={() => images.length && setShowAllPhotos(true)}
             {...swipeHandlers}
           >
             <PropertyImage src={hero} alt="Property photo" />
+            {listingTime && (
+              <span id="property-update-age" className="pointer-events-none absolute bottom-3 left-3 flex">
+                <span className="sr-only">Last updated </span>
+                <TimeDisplay timestamp={listingTime} />
+              </span>
+            )}
             {images.length > 1 ? (
               <span className="listing-badge absolute bottom-3 right-3">
                 {activeImage + 1} / {images.length}
@@ -716,6 +726,7 @@ const PropertyDetailPage = () => {
             <div className="mt-3 space-y-2">
               <PropertyViewCount
                 property={property}
+                listedAt={listingTime}
                 size="lg"
                 className="!flex !gap-2 leading-5 sm:leading-6"
               />

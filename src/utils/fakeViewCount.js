@@ -1,9 +1,7 @@
 export const MS_PER_DAY = 86400000;
-const MS_PER_HOUR = 3600000;
+export const MS_PER_HOUR = 3600000;
 const MS_PER_MIN = 60000;
-
-const MIN_DAILY = 75;
-const DAILY_SPAN = 76; // 75..150 inclusive
+const TARGET_DAY = 90;
 
 /** FNV-1a 32-bit — stable across sessions */
 function hashString(str) {
@@ -13,12 +11,6 @@ function hashString(str) {
     h = Math.imul(h, 16777619);
   }
   return h >>> 0;
-}
-
-function dailyBucket(key, dayIndex) {
-  // Mix the day before the listing key for varied increments. Preserve the hero's seed.
-  const seed = key === SITE_SEED ? `${key}:d:${dayIndex}` : `${dayIndex}:d:${key}`;
-  return MIN_DAILY + (hashString(seed) % DAILY_SPAN);
 }
 
 /**
@@ -45,28 +37,44 @@ function partialDayViews(key, remMs) {
   return Math.min(74, hourBase + (hours - 1) * perHour + jitter);
 }
 
+function firstHourViews(key) {
+  return 80 + (hashString(`${key}:hour`) % 21); // 80–100
+}
+
+function dayOneViews(key) {
+  return 500 + (hashString(`${key}:day1`) % 501); // 500–1000
+}
+
 /**
- * Each completed listing day contributes a stable 75–150 simulated views.
- * All visitors see the same daily total, including after a refresh.
+ * Simulated views stay hidden until the listing is 1 hour old.
+ * After that the count rises by the hour and lands on a stable
+ * 500–1000 total at 1 day. The listing key keeps the curve stable.
  */
-export function getFakeViewCount(listingKey, listedAt) {
+export function getFakeViewCount(listingKey, listedAt, now = Date.now()) {
   if (listingKey == null || listingKey === "") return null;
 
   const listedMs = listedAt != null ? new Date(listedAt).getTime() : NaN;
   if (!Number.isFinite(listedMs)) return null;
 
-  const ageMs = Math.max(0, Date.now() - listedMs);
+  const ageMs = now - listedMs;
+  if (ageMs < MS_PER_HOUR || !Number.isFinite(ageMs)) return null;
   const key = String(listingKey);
+  const dayOne = dayOneViews(key);
 
-  const fullDays = Math.floor(ageMs / MS_PER_DAY);
-  if (fullDays < 1) return null;
-
-  let views = 0;
-  for (let d = 1; d <= fullDays; d += 1) {
-    views += dailyBucket(key, d);
+  if (ageMs < MS_PER_DAY) {
+    const hours = Math.floor(ageMs / MS_PER_HOUR); // 1..23
+    const start = firstHourViews(key);
+    const progress = (hours - 1) / 23;
+    return start + Math.floor((dayOne - start) * progress);
   }
 
-  return views;
+  const days = Math.floor(ageMs / MS_PER_DAY);
+  if (days === 1) return dayOne;
+  const target = 8000 + (hashString(`${key}:target`) % 1001);
+  const dailyRate = (target - dayOne) / (TARGET_DAY - 1);
+  // The offset stays smaller than the minimum daily gain, so the count cannot fall.
+  const offset = days === TARGET_DAY ? 0 : (hashString(`${days}:d:${key}`) % 41) - 20;
+  return dayOne + Math.round((days - 1) * dailyRate) + offset;
 }
 
 // The badge and simulated views both measure time since the last MLS update.
@@ -88,13 +96,59 @@ export function getListingTimestamp(property) {
   return null;
 }
 
+const SEARCH_VISITOR_EPOCH = Date.UTC(2026, 11, 28);
+const SEARCH_VISITOR_BASES = {
+  brampton: 30000,
+  mississauga: 16000,
+  missi: 16000,
+  oakville: 10000,
+};
+
+function normalizePlace(place) {
+  return String(place || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+/**
+ * Stable search-strip visitor count for a city or neighbourhood.
+ * Named cities start at the agreed figures and only grow. Other places
+ * stay in a similar range so the same location always shows the same number.
+ */
+export function getFakeSearchVisitorCount(place) {
+  const key = normalizePlace(place);
+  if (!key) return null;
+
+  const named = SEARCH_VISITOR_BASES[key];
+  const base =
+    named ??
+    4000 + (hashString(`search-visitors:${key}`) % 21000); // 4,000–24,999
+
+  const days = Math.max(
+    0,
+    Math.floor((Date.now() - SEARCH_VISITOR_EPOCH) / MS_PER_DAY)
+  );
+  const daily = 18 + (hashString(`search-visitors-day:${key}`) % 23); // 18–40
+  return base + days * daily;
+}
+
+export function formatSearchVisitorCount(count) {
+  if (!Number.isFinite(count) || count < 1000) return String(count || 0);
+  return `${Math.floor(count / 1000)}k+`;
+}
+
 const SITE_SEED = "searchhomes-site-viewers";
 const SITE_EPOCH = Date.UTC(2024, 0, 1);
 const SITE_BASE = 900_000;
 
 /** Site-wide Hero pill — grows daily, never shrinks. */
 export function getSiteViewerCount() {
-  const grown = getFakeViewCount(SITE_SEED, SITE_EPOCH);
-  const partial = partialDayViews(SITE_SEED, (Date.now() - SITE_EPOCH) % MS_PER_DAY);
-  return SITE_BASE + (grown || 0) + partial;
+  const elapsed = Date.now() - SITE_EPOCH;
+  const days = Math.floor(elapsed / MS_PER_DAY);
+  let total = SITE_BASE;
+  for (let day = 1; day <= days; day += 1) {
+    total += 75 + (hashString(`${SITE_SEED}:d:${day}`) % 76);
+  }
+  return total + partialDayViews(SITE_SEED, elapsed % MS_PER_DAY);
 }

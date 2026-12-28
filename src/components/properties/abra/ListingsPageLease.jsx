@@ -377,7 +377,6 @@ const ListingPageLease = () => {
             imageLoading={loading && !mediaData[property.ListingKey]}
             onClick={handlePropertyClick}
             typeLabel={property.PropertyType}
-            showTime={false}
           />
         ))}
       </div>

@@ -1,28 +1,9 @@
-import { useEffect, useState } from "react";
 import { ChartLine } from "lucide-react";
 import PropTypes from "prop-types";
-import { API_BASE_URL } from "../../config";
-
-function useSearchVisitors(place) {
-  const [activity, setActivity] = useState(null);
-  useEffect(() => {
-    if (!place) return;
-    const controller = new AbortController();
-    fetch(`${API_BASE_URL}/api/events/search-activity?location=${encodeURIComponent(place)}`, {
-      signal: controller.signal,
-    })
-      .then((response) => response.ok ? response.json() : null)
-      .then((data) => {
-        if (!controller.signal.aborted) setActivity({ place, visitors: data?.visitors });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setActivity(null);
-      });
-    return () => controller.abort();
-  }, [place]);
-
-  return activity?.place === place ? activity.visitors : null;
-}
+import {
+  formatSearchVisitorCount,
+  getFakeSearchVisitorCount,
+} from "../../utils/fakeViewCount";
 
 const SearchResultsHeader = ({
   count,
@@ -40,7 +21,7 @@ const SearchResultsHeader = ({
     .trim();
   // Street addresses, postal codes and MLS IDs keep the standard results heading.
   const isArea = showSearchActivity && /^[\p{L}][\p{L}\p{M} .’'()-]{0,79}$/u.test(place);
-  const visitors = useSearchVisitors(isArea ? place : "");
+  const visitors = isArea ? getFakeSearchVisitorCount(place) : null;
   const hasCount = !loading && count != null && Number.isFinite(Number(count));
   if (!hasCount && !place && !loading && !showLabel) return null;
 
@@ -58,8 +39,8 @@ const SearchResultsHeader = ({
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           {hasVisitors ? (
             <>
-              <strong>{visitors.toLocaleString("en-CA")}</strong>{" "}
-              <span className="max-md:sr-only">{visitors === 1 ? "visitor" : "visitors"} </span>
+              <strong>{formatSearchVisitorCount(visitors)}</strong>{" "}
+              <span className="max-md:sr-only">visitors </span>
               searched <span className="max-md:sr-only">for properties </span>in{" "}
               <strong>{place}</strong>{" "}
               <span className="block text-xs text-gray-600 first-letter:uppercase md:inline md:text-inherit">
