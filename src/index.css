@@ -524,10 +524,18 @@
   gap: 8px 12px;
   margin: 8px 0 12px;
 }
-.listing-toolbar > h2 {
-  flex: 1 1 0;
+.listing-toolbar > h2,
+.listing-toolbar > .search-results-heading {
+  flex: 1 1 12rem;
   min-width: 0;
   margin: 0;
+}
+.listing-toolbar > .search-results-visitors {
+  flex: 1 1 100%;
+  order: 3;
+}
+.listing-toolbar > button {
+  order: 2;
 }
 .listing-search input:focus-visible { outline: none; }
 @media (max-width: 767px) {

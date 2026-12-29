@@ -79,7 +79,13 @@ const Navbar = () => {
             />
 
             {hasAccess ? (
-              <span className="text-sm text-gray-600">
+              <span
+                className="cursor-default text-sm text-gray-600"
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                }}
+              >
                 {user?.name || user?.email}
               </span>
             ) : null}
@@ -167,7 +173,13 @@ const MobileNavLinks = ({ setMobileMenuOpen, hasAccess, user }) => {
       {hasAccess ? (
         <div className="border-t border-[#e4e9ef] px-3 pt-3">
           <p className="text-xs font-semibold uppercase tracking-wider text-[#697586]">Account</p>
-          <p className="mt-1 break-words text-sm text-gray-600 [overflow-wrap:anywhere]">
+          <p
+            className="mt-1 cursor-default break-words text-sm text-gray-600 [overflow-wrap:anywhere]"
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+            }}
+          >
             {user?.name || user?.email}
           </p>
         </div>

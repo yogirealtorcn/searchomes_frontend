@@ -1,9 +1,6 @@
 import { ChartLine } from "lucide-react";
 import PropTypes from "prop-types";
-import {
-  formatSearchVisitorCount,
-  getFakeSearchVisitorCount,
-} from "../../utils/fakeViewCount";
+import { getFakeSearchVisitorCount } from "../../utils/fakeViewCount";
 
 const SearchResultsHeader = ({
   count,
@@ -23,48 +20,14 @@ const SearchResultsHeader = ({
   const isArea = showSearchActivity && /^[\p{L}][\p{L}\p{M} .’'()-]{0,79}$/u.test(place);
   const visitors = isArea ? getFakeSearchVisitorCount(place) : null;
   const hasCount = !loading && count != null && Number.isFinite(Number(count));
+  const hasVisitors = Number.isSafeInteger(visitors) && visitors > 0;
   if (!hasCount && !place && !loading && !showLabel) return null;
 
-  if (isArea) {
-    const hasVisitors = Number.isSafeInteger(visitors) && visitors > 0;
-    if (!hasVisitors && !hasCount && !loading) return null;
-
-    return (
-      <h2
-        aria-live="polite"
-        aria-busy={loading && !hasVisitors}
-        className={`flex items-center gap-2 rounded-lg border border-orange-100 bg-orange-50 p-2 text-sm font-medium leading-5 text-gray-700 md:p-3 md:text-base md:leading-6 ${className}`}
-      >
-        <ChartLine className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />
-        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-          {hasVisitors ? (
-            <>
-              <strong>{formatSearchVisitorCount(visitors)}</strong>{" "}
-              <span className="max-md:sr-only">visitors </span>
-              searched <span className="max-md:sr-only">for properties </span>in{" "}
-              <strong>{place}</strong>{" "}
-              <span className="block text-xs text-gray-600 first-letter:uppercase md:inline md:text-inherit">
-                <span className="max-md:sr-only">in the </span>last 30 days
-              </span>
-            </>
-          ) : loading ? (
-            <span aria-hidden="true" className="block h-4 w-3/4 max-w-md rounded bg-orange-100 motion-safe:animate-pulse md:my-1" />
-          ) : (
-            <>
-              <strong>{Number(count).toLocaleString("en-CA")}</strong>{" "}
-              {Number(count) === 1 ? listingLabelSingular : listingLabel} in <strong>{place}</strong>
-            </>
-          )}
-        </span>
-      </h2>
-    );
-  }
-
-  return (
+  const heading = (
     <h2
       aria-live="polite"
       aria-busy={loading || undefined}
-      className={`mb-3 mt-4 break-words text-[15px] font-semibold leading-5 text-[#142333] [overflow-wrap:anywhere] md:text-lg md:font-bold md:leading-6 md:text-gray-600 ${className}`}
+      className="search-results-heading mb-0 break-words text-[15px] font-semibold leading-5 text-[#142333] [overflow-wrap:anywhere] md:text-lg md:font-bold md:leading-6 md:text-gray-600"
     >
       {loading ? `Loading ${listingLabel.toLowerCase()}` : (
         <>
@@ -73,13 +36,32 @@ const SearchResultsHeader = ({
         </>
       )}
       {place && (
-        <span className="block font-medium text-[#697586] md:inline md:font-bold md:text-inherit">
-          {" "}in <span className="text-[#2864a5] md:text-red-600">{place}</span>
+        <span className="font-medium md:font-bold">
+          {" "}in <span className="text-red-600">{place}</span>
           {loading ? "…" : null}
         </span>
       )}
       {loading && !place ? "…" : null}
     </h2>
+  );
+
+  if (!isArea) {
+    return heading;
+  }
+
+  return (
+    <>
+      {heading}
+      {hasVisitors ? (
+        <p className={`search-results-visitors flex w-full items-center gap-2 rounded-lg border border-orange-100 bg-orange-50 p-2 text-sm font-medium leading-5 text-gray-700 md:p-3 md:text-base md:leading-6 ${className}`}>
+          <ChartLine className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            <strong>{Number(visitors).toLocaleString("en-CA")}+</strong>{" "}
+            people are searching properties in <strong>{place}</strong>
+          </span>
+        </p>
+      ) : null}
+    </>
   );
 };
 

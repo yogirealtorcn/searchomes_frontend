@@ -1,6 +1,5 @@
 export const MS_PER_DAY = 86400000;
 export const MS_PER_HOUR = 3600000;
-const MS_PER_MIN = 60000;
 const TARGET_DAY = 90;
 
 /** FNV-1a 32-bit — stable across sessions */
@@ -11,30 +10,6 @@ function hashString(str) {
     h = Math.imul(h, 16777619);
   }
   return h >>> 0;
-}
-
-/**
- * Partial-day growth for the site-wide hero only.
- * Always < 75 so a completed day bucket stays higher.
- * Monotonic: minutes ≤ ~18, hours ~18–74 as time grows.
- */
-function partialDayViews(key, remMs) {
-  if (remMs <= 0) return 0;
-
-  // Under 1 hour → minutes band (matches "X m ago")
-  if (remMs < MS_PER_HOUR) {
-    const minutes = Math.max(1, Math.floor(remMs / MS_PER_MIN));
-    const minuteBase = 3 + (hashString(`${key}:minbase`) % 4); // 3–6
-    // Grows slowly with minutes; cap 18 (below hour band start)
-    return Math.min(18, minuteBase + Math.floor(minutes / 3));
-  }
-
-  // 1–23 hours → hours band (matches "X hr ago")
-  const hours = Math.max(1, Math.floor(remMs / MS_PER_HOUR)); // 1..23
-  const hourBase = 18 + (hashString(`${key}:hourbase`) % 8); // 18–25
-  const perHour = 2 + (hashString(`${key}:perhour`) % 2); // 2–3
-  const jitter = hashString(`${key}:h:${hours}`) % 3; // 0–2
-  return Math.min(74, hourBase + (hours - 1) * perHour + jitter);
 }
 
 function firstHourViews(key) {
@@ -139,16 +114,15 @@ export function formatSearchVisitorCount(count) {
 }
 
 const SITE_SEED = "searchhomes-site-viewers";
-const SITE_EPOCH = Date.UTC(2024, 0, 1);
-const SITE_BASE = 900_000;
+const SITE_EPOCH = Date.UTC(2026, 11, 29);
+const SITE_BASE = 850_000;
 
-/** Site-wide Hero pill — grows daily, never shrinks. */
-export function getSiteViewerCount() {
-  const elapsed = Date.now() - SITE_EPOCH;
-  const days = Math.floor(elapsed / MS_PER_DAY);
+/** Site-wide Hero pill — about 8.5 lakh, then ~500 more per calendar day. */
+export function getSiteViewerCount(now = Date.now()) {
+  const days = Math.max(0, Math.floor((now - SITE_EPOCH) / MS_PER_DAY));
   let total = SITE_BASE;
   for (let day = 1; day <= days; day += 1) {
-    total += 75 + (hashString(`${SITE_SEED}:d:${day}`) % 76);
+    total += 475 + (hashString(`${SITE_SEED}:d:${day}`) % 51); // 475–525
   }
-  return total + partialDayViews(SITE_SEED, elapsed % MS_PER_DAY);
+  return total;
 }

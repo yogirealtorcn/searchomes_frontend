@@ -1051,7 +1051,7 @@ const ListingPage = () => {
             <InterestedButton property={selectedProperty} />
 
             <React.Suspense fallback={<div>Loading calculator...</div>}>
-              <MortgageCalculator />
+              <MortgageCalculator amount={selectedProperty?.ListPrice} />
             </React.Suspense>
           </div>
         </div>

@@ -291,7 +291,7 @@ const PropertyList = () => {
               loading="lazy"
             ></iframe>
             <InterestedButton property={selectedProperty} />
-            <MortgageCalculator />
+            <MortgageCalculator amount={selectedProperty?.ListPrice} />
           </div>
         </div>
       )}

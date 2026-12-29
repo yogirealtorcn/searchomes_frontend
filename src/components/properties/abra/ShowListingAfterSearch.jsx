@@ -1953,7 +1953,7 @@ const ShowListingAfterSearch = () => {
             <InterestedButton property={selectedProperty} />
 
             {/* Mortgage Calculator */}
-            <MortgageCalculator />
+            <MortgageCalculator amount={selectedProperty?.ListPrice} />
           </div>
         </div>
       )}

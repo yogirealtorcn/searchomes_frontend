@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   getFakeViewCount,
   getListingTimestamp,
+  getSiteViewerCount,
   MS_PER_DAY,
   MS_PER_HOUR,
 } from "../src/utils/fakeViewCount.js";
@@ -41,6 +42,18 @@ test("totals are stable on refresh and never fall as a listing ages", () => {
       previous = count;
     }
   }
+});
+
+test("site viewer count starts near 8.5 lakh and grows about 500 per day", () => {
+  const epoch = Date.UTC(2026, 11, 29);
+  const day0 = getSiteViewerCount(epoch);
+  assert.equal(day0, 850_000);
+  assert.equal(getSiteViewerCount(epoch + MS_PER_DAY - 1), day0);
+  const day1 = getSiteViewerCount(epoch + MS_PER_DAY);
+  assert.ok(day1 - day0 >= 475 && day1 - day0 <= 525);
+  const day10 = getSiteViewerCount(epoch + 10 * MS_PER_DAY);
+  assert.ok(day10 > day1);
+  assert.equal(getSiteViewerCount(epoch + 10 * MS_PER_DAY), day10);
 });
 
 test("uses the card's MLS update time or the off-market creation time", () => {

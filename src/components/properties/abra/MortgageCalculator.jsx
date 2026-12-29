@@ -1,6 +1,15 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import PropTypes from "prop-types";
 
 const hasAmount = (value) => value !== "" && Number.isFinite(Number(value));
+
+const parseListingAmount = (value) => {
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount > 0 ? amount : null;
+};
+
+const downPaymentFor = (amount) =>
+  amount == null ? "" : Math.round(amount * 0.2 * 100) / 100;
 
 // Canadian fixed mortgages are compounded semi-annually, not monthly.
 const canadianMonthlyRate = (annualRatePercent) =>
@@ -27,15 +36,23 @@ const money = (value) => {
   return `${amount < 0 ? "-" : ""}$${text}`;
 };
 
-const MortgageCalculator = ({ embedded = false }) => {
+const MortgageCalculator = ({ embedded = false, amount }) => {
   const id = useId();
-  const [homePrice, setHomePrice] = useState("");
-  const [downPayment, setDownPayment] = useState("");
-  const [term, setTerm] = useState(25);
-  const [rate, setRate] = useState("");
+  const prefillAmount = parseListingAmount(amount);
+  const [homePrice, setHomePrice] = useState(prefillAmount ?? "");
+  const [downPayment, setDownPayment] = useState(downPaymentFor(prefillAmount));
+  const [term, setTerm] = useState(30);
+  const [rate, setRate] = useState(3.95);
   const [propertyTax, setPropertyTax] = useState("");
   const [maintenanceCost, setMaintenanceCost] = useState("");
   const [rentalIncome, setRentalIncome] = useState("");
+
+  useEffect(() => {
+    const nextAmount = parseListingAmount(amount);
+    if (nextAmount == null) return;
+    setHomePrice(nextAmount);
+    setDownPayment(downPaymentFor(nextAmount));
+  }, [amount]);
 
   // Helper function to handle empty input values
   const handleInputChange = (setter) => (e) => {
@@ -264,6 +281,11 @@ const MortgageCalculator = ({ embedded = false }) => {
       )}
     </div>
   );
+};
+
+MortgageCalculator.propTypes = {
+  embedded: PropTypes.bool,
+  amount: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
 };
 
 export default MortgageCalculator;

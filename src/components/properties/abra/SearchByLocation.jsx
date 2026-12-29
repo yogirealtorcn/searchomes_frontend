@@ -1114,7 +1114,7 @@ const SearchByLocation = () => {
 
             <InterestedButton property={selectedProperty} />
 
-            <MortgageCalculator />
+            <MortgageCalculator amount={selectedProperty?.ListPrice} />
           </div>
         </div>
       )}

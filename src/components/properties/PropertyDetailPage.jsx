@@ -29,6 +29,7 @@ import TimeDisplay from "../SmallComponent/TimeDisplay";
 import { getListingTimestamp } from "../../utils/fakeViewCount";
 import MortgageCalculator from "./abra/MortgageCalculator";
 import InterestedButton from "./InterestedButton";
+import PropertyShareMenu from "./PropertyShareMenu";
 import SimilarHomes from "./SimilarHomes";
 import PropertyImage from "./abra/PropertyImage";
 import { useDialog } from "../../hooks/useDialog";
@@ -718,7 +719,18 @@ const PropertyDetailPage = () => {
                   className="text-2xl font-bold leading-tight text-[#142333] sm:text-3xl"
                 />
               </h1>
-              <div className="flex shrink-0">
+              <div className="flex shrink-0 items-center gap-2">
+                <PropertyShareMenu
+                  title={
+                    locked
+                      ? property.publicAddress ||
+                        [property.CityRegion, property.City].filter(Boolean).join(", ") ||
+                        "Searchomes listing"
+                      : property.UnparsedAddress ||
+                        property.publicAddress ||
+                        "Searchomes listing"
+                  }
+                />
                 <InterestedButton property={property} />
               </div>
             </div>
@@ -770,12 +782,15 @@ const PropertyDetailPage = () => {
           </div>
         </div>
 
-        <div className="min-w-0 lg:col-span-2 space-y-6">
+        <div className="hidden min-w-0 lg:col-span-2 lg:block space-y-6">
           <div className="rounded-xl border border-[#e4e9ef] bg-white p-4 sm:p-5">
             <h2 className="mb-4 text-lg font-semibold leading-6 text-[#142333]">
               Mortgage estimate
             </h2>
-            <MortgageCalculator embedded />
+            <MortgageCalculator
+              embedded
+              amount={locked ? undefined : property.ListPrice}
+            />
           </div>
         </div>
       </div>
@@ -967,6 +982,18 @@ const PropertyDetailPage = () => {
           title="Property Location"
         />
       ) : null}
+
+      <div className="mt-10 lg:hidden">
+        <div className="rounded-xl border border-[#e4e9ef] bg-white p-4 sm:p-5">
+          <h2 className="mb-4 text-lg font-semibold leading-6 text-[#142333]">
+            Mortgage estimate
+          </h2>
+          <MortgageCalculator
+            embedded
+            amount={locked ? undefined : property.ListPrice}
+          />
+        </div>
+      </div>
 
       <SimilarHomes property={property} recommendations={recommendations} images={recImages} />
 
