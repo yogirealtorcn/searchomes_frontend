@@ -34,6 +34,7 @@ import PriceRangeFilter, { appendPriceRangeFilter } from "../../../components/ga
 import SearchResultsHeader from "../../SmallComponent/SearchResultsHeader";
 import { useAuth } from "../../../context/AuthContext";
 import { useDebouncedValue, useFilteredPageLoad } from "../../../hooks/useAutoFilters";
+import { listingPageHasMore } from "../../../utils/listingPage";
 
 const ShowListingAfterSearch = () => {
   const { hasAccess, openSignup } = useAuth();
@@ -143,30 +144,30 @@ const ShowListingAfterSearch = () => {
   const pageRef = useRef(page);
   pageRef.current = page;
 
-  // Prefetch next page when current page is loaded
-  useEffect(() => {
-    let isFetching = false;
+  const loadLock = useRef(false);
 
-    const handleScroll = () => {
+  // Load the next page when the user is near the bottom, including after a short page.
+  useEffect(() => {
+    if (!loading) loadLock.current = false;
+  }, [loading]);
+
+  useEffect(() => {
+    const maybeLoadMore = () => {
       const scrollPosition =
         window.innerHeight + document.documentElement.scrollTop;
-      const offset = document.documentElement.offsetHeight - 300; // Reduced threshold
+      const offset = document.documentElement.offsetHeight - 300;
 
-      if (scrollPosition >= offset && !loading && hasMore && !isFetching) {
-        isFetching = true;
+      if (scrollPosition >= offset && !loading && hasMore && !loadLock.current) {
+        loadLock.current = true;
         trackListingPageChange(pageRef.current, pageRef.current + 1, { trigger: "scroll" });
         setPage((prevPage) => prevPage + 1);
-
-        // Reset after a short delay to prevent multiple triggers
-        setTimeout(() => {
-          isFetching = false;
-        }, 500);
       }
     };
 
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, [loading, hasMore]);
+    maybeLoadMore();
+    window.addEventListener("scroll", maybeLoadMore);
+    return () => window.removeEventListener("scroll", maybeLoadMore);
+  }, [loading, hasMore, properties.length]);
 
   const fetchProperties = async (pageNum, isPrefetch = false) => {
     // A newer page load makes older loads and prefetches out of date.
@@ -399,7 +400,7 @@ const ShowListingAfterSearch = () => {
             return [...prev, ...newProperties];
           });
         }
-        setHasMore(data.value.length === itemsPerPage);
+        setHasMore(listingPageHasMore((data.value || []).length));
       }
     } catch (error) {
       if (!isPrefetch && !isStale()) setLoadError(true);

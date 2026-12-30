@@ -30,6 +30,7 @@ import { getListingTimestamp } from "../../utils/fakeViewCount";
 import MortgageCalculator from "./abra/MortgageCalculator";
 import InterestedButton from "./InterestedButton";
 import PropertyShareMenu from "./PropertyShareMenu";
+import { listingStatusClassName, listingStatusLabel } from "../../utils/listingStatus";
 import SimilarHomes from "./SimilarHomes";
 import PropertyImage from "./abra/PropertyImage";
 import { useDialog } from "../../hooks/useDialog";
@@ -659,6 +660,11 @@ const PropertyDetailPage = () => {
             {...swipeHandlers}
           >
             <PropertyImage src={hero} alt="Property photo" />
+            {listingStatusLabel(property) ? (
+              <span className={`${listingStatusClassName(property)} pointer-events-none absolute left-3 top-3`}>
+                {listingStatusLabel(property)}
+              </span>
+            ) : null}
             {listingTime && (
               <span id="property-update-age" className="pointer-events-none absolute bottom-3 left-3 flex">
                 <span className="sr-only">Last updated </span>

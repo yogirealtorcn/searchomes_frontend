@@ -462,6 +462,22 @@
   line-height: 16px;
   overflow-wrap: anywhere;
 }
+.listing-status {
+  display: inline-block;
+  max-width: calc(100% - 1rem);
+  border-radius: 9999px;
+  background: #4b5563;
+  padding: 2px 7px;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 12px;
+  text-transform: uppercase;
+}
+.listing-status-sold {
+  background: #ff6c28;
+}
 .listing-card:focus-visible {
   outline: 2px solid #2864a5;
   outline-offset: 2px;

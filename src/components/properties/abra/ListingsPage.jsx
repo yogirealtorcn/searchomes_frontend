@@ -36,6 +36,7 @@ import { useClassificationBadges } from "../../../hooks/useClassificationBadges"
 import { useAuth } from "../../../context/AuthContext";
 import { useDebouncedValue, useFilteredPageLoad } from "../../../hooks/useAutoFilters";
 import { listingBathrooms, listingBedrooms } from "../../../utils/listingCounts";
+import { listingPageHasMore } from "../../../utils/listingPage";
 
 // Simple cache implementation
 const apiCache = new Map();
@@ -283,8 +284,14 @@ const ListingPage = () => {
 
         if (isStale()) return;
         const propertyData = propertyResponse.value || [];
+        if (!propertyData.length) {
+          setHasMore(false);
+          if (page > 1) setPage((prev) => Math.max(prev - 1, 1));
+          else setProperties([]);
+          return;
+        }
         setProperties(propertyData);
-        setHasMore(propertyData.length === itemsPerPage);
+        setHasMore(listingPageHasMore(propertyData.length));
 
         const mediaRequests = propertyData.map((property) =>
           fetchWithCache(
@@ -312,7 +319,7 @@ const ListingPage = () => {
         apiCache.set(cacheKey, {
           properties: propertyData,
           mediaData: mediaMap,
-          hasMore: propertyData.length === itemsPerPage,
+          hasMore: listingPageHasMore(propertyData.length),
         });
       } catch (error) {
         if (!isStale()) setLoadError(true);

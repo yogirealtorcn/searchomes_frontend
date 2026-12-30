@@ -8,6 +8,7 @@ import GatedPrice from "../../gated/GatedPrice";
 import ClassificationBadge from "../../classification/ClassificationBadge";
 import { listingBathrooms, listingBedrooms } from "../../../utils/listingCounts";
 import { getListingTimestamp } from "../../../utils/fakeViewCount";
+import { listingStatusClassName, listingStatusLabel } from "../../../utils/listingStatus";
 import PropertyImage from "./PropertyImage";
 
 const listingFacts = (property, { showArea = true } = {}) => {
@@ -52,6 +53,7 @@ const PropertyCard = forwardRef(function PropertyCard(
   const categoryLabel = badge?.label;
   const time = getListingTimestamp(property);
   const type = typeLabel && typeLabel !== "N/A" ? typeLabel : "";
+  const status = listingStatusLabel(property);
 
   return (
     <div
@@ -69,8 +71,11 @@ const PropertyCard = forwardRef(function PropertyCard(
     >
       <div className="deal-property-photo listing-photo relative w-full shrink-0 overflow-hidden bg-gray-100" {...photoProps}>
         <PropertyImage src={imageUrl} loading={imageLoading} />
+        {status ? (
+          <span className={`${listingStatusClassName(property)} absolute left-2 top-2 z-[1]`}>{status}</span>
+        ) : null}
         {category ? (
-          <div className="absolute left-2 top-2 max-w-[calc(100%-1rem)]">
+          <div className={`absolute left-2 max-w-[calc(100%-1rem)] ${status ? "top-8" : "top-2"}`}>
             <ClassificationBadge category={category} label={categoryLabel} />
           </div>
         ) : null}

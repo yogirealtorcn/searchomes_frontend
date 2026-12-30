@@ -34,6 +34,7 @@ import PropertyViewCount from "../../SmallComponent/PropertyViewCount";
 import PriceRangeFilter, { appendPriceRangeFilter } from "../../../components/gated/PriceRangeFilter";
 import { useAuth } from "../../../context/AuthContext";
 import { useDebouncedValue, useFilteredPageLoad } from "../../../hooks/useAutoFilters";
+import { listingPageHasMore } from "../../../utils/listingPage";
 
 const AddressSpecficSearch = () => {
   const { hasAccess, openSignup } = useAuth();
@@ -197,11 +198,17 @@ const AddressSpecficSearch = () => {
       if (isStale()) return;
   
       if (!isPrefetch) {
-        setProperties(data.value);
-        setHasMore(data.value.length === itemsPerPage);
+        const pageItems = data.value || [];
+        if (!pageItems.length && pageNum > 1) {
+          setHasMore(false);
+          setPage((prev) => Math.max(prev - 1, 1));
+          return;
+        }
+        setProperties(pageItems);
+        setHasMore(listingPageHasMore(pageItems.length));
         window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
-        setPrefetchedPage(data.value);
+        setPrefetchedPage(data.value || []);
       }
     } catch (error) {
       if (!isPrefetch && !isStale()) setLoadError(true);
@@ -371,8 +378,9 @@ const AddressSpecficSearch = () => {
   });
 
   const handleNextPage = () => {
-    if (prefetchedPage) {
+    if (prefetchedPage?.length) {
       setProperties(prefetchedPage);
+      setHasMore(listingPageHasMore(prefetchedPage.length));
       setPrefetchedPage(null);
       setPage((prev) => prev + 1);
     } else {
