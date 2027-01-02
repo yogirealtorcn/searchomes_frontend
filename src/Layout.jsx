@@ -12,6 +12,7 @@ import Contact from "./pages/Contact";
 import Assignment from "./components/assignment/Assignment";
 import Footer from "./components/footer";
 import Hero from "./components/Hero";
+import HomeSearchBar from "./components/HomeSearchBar";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import TermsAndConditions from "./pages/TermsAndConditions";
 import SearchByLocation from "./components/properties/abra/SearchByLocation";
@@ -29,9 +30,23 @@ import DealLandingRoute from "./components/properties/DealLandingRoute";
 import AdminOffMarket from "./pages/AdminOffMarket";
 import { useAuth } from "./context/AuthContext";
 
+const LISTING_PATHS = new Set([
+  "/sale/all",
+  "/show/all",
+  "/sold-home-search",
+  "/price-drop-search",
+  "/search/all",
+  "/address/all",
+  "/lease/all",
+  "/power-of-sale/all",
+  "/estate-sales/all",
+  "/off-market/all",
+]);
+
 const Layout = () => {
   const location = useLocation();
   const { closeSignup } = useAuth();
+  const showListingSearch = LISTING_PATHS.has(location.pathname);
 
   // Signup lives on listing pages now — close it if user navigates back to home
   useEffect(() => {
@@ -50,6 +65,12 @@ const Layout = () => {
       ) : (
         <Navbar />
       )}
+
+      {showListingSearch ? (
+        <div className="listing-page-search px-4 pt-4 sm:px-6 sm:pt-6">
+          <HomeSearchBar variant="listing" syncQuery className="w-full" />
+        </div>
+      ) : null}
 
       <Routes>
         <Route path="/" element={<Home />} />

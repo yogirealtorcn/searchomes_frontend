@@ -392,7 +392,7 @@ const MapFromDatabase = () => {
       // Then try our API
       const formattedQuery = query.trim().replace(/'/g, "''");
       const apiRes = await fetch(
-        `${API_BASE_URL}/api/proxy/Property?$top=5&$filter=contains(City, '${formattedQuery}')` +
+        `${API_BASE_URL}/api/proxy/Property?$top=5&$orderby=ModificationTimestamp desc&$filter=contains(City, '${formattedQuery}')` +
           ` or contains(CityRegion, '${formattedQuery}')` +
           ` or contains(CrossStreet, '${formattedQuery}')` +
           ` or contains(UnparsedAddress, '${formattedQuery}')` +

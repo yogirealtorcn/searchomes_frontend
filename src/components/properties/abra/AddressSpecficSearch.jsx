@@ -1,6 +1,6 @@
 import SearchResultsHeader from "../../SmallComponent/SearchResultsHeader";
 import PropertyCard from "./PropertyCard";
-import { FilterDrawer, ListingSearchForm, ListingSkeletonGrid, ListingState, ListingToolbar } from "../ListingResults";
+import { FilterDrawer, ListingSkeletonGrid, ListingState, ListingToolbar } from "../ListingResults";
 import { propertyPath } from "../../../utils/propertyUrl";
 import React, { useState, useEffect, useRef } from "react";
 import { useLocation, useNavigate} from "react-router-dom";
@@ -497,7 +497,7 @@ const AddressSpecficSearch = () => {
       </h1> */}
 
       {/* Filter Section */}
-      <div className="md:flex hidden bg-white p-4 -mt-10 rounded-lg shadow-md mb-2">
+      <div className="md:flex hidden bg-white p-4 rounded-lg shadow-md mb-2">
         <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -663,13 +663,6 @@ const AddressSpecficSearch = () => {
                 mobile
               />
       </FilterDrawer>
-
-      <ListingSearchForm
-        value={searchLocation || ""}
-        dropParams={["city"]}
-        label="Search by address"
-        placeholder="Street address or postal code"
-      />
 
       <ListingToolbar onOpenFilters={() => setShowFilters(true)} filtersOpen={showFilters}>
         <SearchResultsHeader

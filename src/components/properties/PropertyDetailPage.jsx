@@ -25,6 +25,7 @@ import { useAuth } from "../../context/AuthContext";
 import GatedPrice from "../gated/GatedPrice";
 import GatedAddress from "../gated/GatedAddress";
 import PropertyViewCount from "../SmallComponent/PropertyViewCount";
+import PoweredBySearchomes from "../SmallComponent/PoweredBySearchomes";
 import TimeDisplay from "../SmallComponent/TimeDisplay";
 import { getListingTimestamp } from "../../utils/fakeViewCount";
 import MortgageCalculator from "./abra/MortgageCalculator";
@@ -356,7 +357,10 @@ const RoomList = ({ rooms }) => {
   );
 };
 
+const DETAIL_TABS = ["Client Remarks", "Key Facts", "Details", "Rooms"];
+
 const DETAIL_LOCK_MESSAGES = {
+  "Client Remarks": "client remarks for this property",
   "Key Facts": "key facts for this property",
   Details: "details for this property",
   Rooms: "rooms for this property",
@@ -396,7 +400,7 @@ const PropertyDetailPage = () => {
   const [listingHistory, setListingHistory] = useState([]);
   const [propertyRooms, setPropertyRooms] = useState([]);
   const [historyTab, setHistoryTab] = useState("listing");
-  const [detailTab, setDetailTab] = useState("Key Facts");
+  const [detailTab, setDetailTab] = useState("Client Remarks");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -459,7 +463,7 @@ const PropertyDetailPage = () => {
     setActiveImage(0);
     setShowAllPhotos(false);
     setHistoryTab("listing");
-    setDetailTab("Key Facts");
+    setDetailTab("Client Remarks");
     try {
       try {
         await authFetch(
@@ -742,6 +746,7 @@ const PropertyDetailPage = () => {
             </div>
 
             <div className="mt-3 space-y-2">
+              <PoweredBySearchomes />
               <PropertyViewCount
                 property={property}
                 listedAt={listingTime}
@@ -942,7 +947,7 @@ const PropertyDetailPage = () => {
 
       <section className="mt-6 rounded-xl border border-[#e4e9ef] bg-white px-4 pb-2 pt-2 sm:px-6 sm:pb-4 sm:pt-3">
         <div className="mb-1 flex border-b border-[#e4e9ef]">
-          {["Key Facts", "Details", "Rooms"].map((tab) => (
+          {DETAIL_TABS.map((tab) => (
             <button
               key={tab}
               type="button"
@@ -963,6 +968,18 @@ const PropertyDetailPage = () => {
           <LockedSection property={property}>{DETAIL_LOCK_MESSAGES[detailTab]}</LockedSection>
         ) : (
           <>
+            {detailTab === "Client Remarks" && (
+              <div className="px-1 py-5 sm:px-2">
+                <h2 className="mb-3 text-lg font-semibold leading-6 text-[#142333]">Client Remarks</h2>
+                {factText(property.PublicRemarks) ? (
+                  <p className="whitespace-pre-wrap break-words text-sm leading-6 text-[#142333] sm:text-base sm:leading-7">
+                    {property.PublicRemarks}
+                  </p>
+                ) : (
+                  <p className="text-sm leading-6 text-gray-500">No client remarks available for this property.</p>
+                )}
+              </div>
+            )}
             {detailTab === "Key Facts" && (
               <FactList rows={buildKeyFacts(property)} empty="No key facts available for this property." />
             )}

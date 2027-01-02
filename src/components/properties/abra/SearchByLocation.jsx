@@ -1,5 +1,5 @@
 import PropertyCard from "./PropertyCard";
-import { ListingSearchForm, ListingSkeletonGrid, ListingState, ListingToolbar } from "../ListingResults";
+import { ListingSkeletonGrid, ListingState, ListingToolbar } from "../ListingResults";
 import { propertyPath } from "../../../utils/propertyUrl";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useLocation, useNavigate} from "react-router-dom";
@@ -466,12 +466,6 @@ const SearchByLocation = () => {
   return (
     <div className="p-4 sm:p-6">
       {loading && <div className="loading-seekbar"></div>}
-
-      <ListingSearchForm
-        value={searchLocation}
-        label="Search by location"
-        placeholder="City, neighbourhood or address"
-      />
 
       {!searchLocation ? (
         <ListingState

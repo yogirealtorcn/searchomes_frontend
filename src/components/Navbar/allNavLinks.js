@@ -16,7 +16,7 @@ export const navLinks = [
       { name: "Off-Market", path: "/off-market" },
     ],
   },
-  { name: "Assignment", path: "https://www.homapp.ca/" },
+  { name: "New Builds", path: "https://www.homapp.ca/" },
   { name: "Blogs", path: "/blogs" },
   { name: "Contact Us", path: "/contact" },
 ];
